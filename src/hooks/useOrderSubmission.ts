@@ -18,6 +18,7 @@ interface OrderData {
   subtotal: number;
   deliveryFee: number;
   totalAmount: number;
+  privacyPreference: boolean;
 }
 
 export const useOrderSubmission = () => {
@@ -45,7 +46,8 @@ export const useOrderSubmission = () => {
           subtotal: orderData.subtotal,
           delivery_fee: orderData.deliveryFee,
           total_amount: orderData.totalAmount,
-          order_status: orderData.paymentMethod === 'online' ? 'pending_payment' : 'pending'
+          order_status: orderData.paymentMethod === 'online' ? 'pending_payment' : 'pending',
+          privacy_preference: orderData.privacyPreference
         }])
         .select()
         .single();

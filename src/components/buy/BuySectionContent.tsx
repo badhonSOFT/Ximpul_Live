@@ -22,6 +22,7 @@ interface BuySectionContentProps {
   customerAddress: string;
   paymentMethod: string;
   isEngravingModalOpen: boolean;
+  privacyPreference: boolean;
   // Data
   editions: any[];
   accessories: any[];
@@ -39,6 +40,7 @@ interface BuySectionContentProps {
   handleOrderSubmit: () => void;
   isSubmitting: boolean;
   isPaymentMethodLocked: boolean;
+  setPrivacyPreference: (value: boolean) => void;
 }
 
 export const BuySectionContent = (props: BuySectionContentProps) => {
@@ -151,6 +153,8 @@ export const BuySectionContent = (props: BuySectionContentProps) => {
           accessories={props.accessories}
           onOrderSubmit={props.handleOrderSubmit}
           isSubmitting={props.isSubmitting}
+          privacyPreference={props.privacyPreference}
+          onPrivacyPreferenceChange={props.setPrivacyPreference}
         />
       </div>
     </div>

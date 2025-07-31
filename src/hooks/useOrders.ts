@@ -28,6 +28,7 @@ export interface Order {
   estimated_delivery: string | null;
   processed_by: string | null;
   processed_at: string | null;
+  privacy_preference: boolean;
   created_at: string;
   updated_at: string;
 }

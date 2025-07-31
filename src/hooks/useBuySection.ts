@@ -15,6 +15,7 @@ export const useBuySection = () => {
   const [paymentMethod, setPaymentMethod] = useState('online');
   const [isPaymentMethodLocked, setIsPaymentMethodLocked] = useState(false);
   const [isEngravingModalOpen, setIsEngravingModalOpen] = useState(false);
+  const [privacyPreference, setPrivacyPreference] = useState(false);
 
   const { data: editions = [], isLoading: loadingProducts, error: productsError } = useProducts();
   const { data: accessories = [], isLoading: loadingAccessories, error: accessoriesError } = useAccessories();
@@ -75,7 +76,8 @@ export const useBuySection = () => {
       paymentMethod,
       subtotal,
       deliveryFee,
-      totalAmount: totalPrice
+      totalAmount: totalPrice,
+      privacyPreference
     };
     
     console.log('Order data:', orderData);
@@ -97,6 +99,7 @@ export const useBuySection = () => {
     paymentMethod,
     isEngravingModalOpen,
     isPaymentMethodLocked,
+    privacyPreference,
     // Data
     editions,
     accessories,
@@ -116,6 +119,7 @@ export const useBuySection = () => {
     handlePaymentMethodChange,
     setIsEngravingModalOpen,
     handleAccessoryToggle,
-    handleOrderSubmit
+    handleOrderSubmit,
+    setPrivacyPreference
   };
 };

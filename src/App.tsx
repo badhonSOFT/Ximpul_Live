@@ -6,6 +6,7 @@ import { navItems } from "./nav-items";
 import { AdminLogin } from "./pages/AdminLogin";
 import { AdminDashboard } from "./pages/AdminDashboard";
 import { AdminOrders } from "./pages/AdminOrders";
+import { AdminReports } from "./pages/AdminReports";
 import { AdminCustomers } from "./pages/AdminCustomers";
 import { AdminProducts } from "./pages/AdminProducts";
 import { TestNotifications } from "./pages/TestNotifications";
@@ -30,6 +31,7 @@ const App = () => (
             <Route index element={<Navigate to="dashboard" replace />} />
             <Route path="dashboard" element={<AdminDashboard />} />
             <Route path="orders" element={<AdminOrders />} />
+            <Route path="reports" element={<AdminReports />} />
             <Route path="customers" element={<AdminCustomers />} />
             <Route path="products" element={<AdminProducts />} />
             <Route path="test-notifications" element={<TestNotifications />} />

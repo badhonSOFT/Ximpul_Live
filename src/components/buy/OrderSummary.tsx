@@ -18,6 +18,8 @@ interface OrderSummaryProps {
   accessories: Accessory[];
   onOrderSubmit: () => void;
   isSubmitting: boolean;
+  privacyPreference: boolean;
+  onPrivacyPreferenceChange: (value: boolean) => void;
 }
 
 export const OrderSummary = ({ 
@@ -32,7 +34,9 @@ export const OrderSummary = ({
   editions,
   accessories,
   onOrderSubmit,
-  isSubmitting
+  isSubmitting,
+  privacyPreference,
+  onPrivacyPreferenceChange
 }: OrderSummaryProps) => {
   const basePrice = selectedEdition ? (editions.find(e => e.value === selectedEdition)?.price || 0) : 0;
   const accessoriesPrice = selectedAccessories.reduce((total, accessory) => {
@@ -113,6 +117,22 @@ export const OrderSummary = ({
               <span className="text-gray-900">Total</span>
               <span className="text-gray-900">{totalPrice.toLocaleString()} BDT</span>
             </div>
+          </div>
+        )}
+
+        {selectedEdition && (
+          <div className="mb-4">
+            <label className="flex items-start space-x-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={privacyPreference}
+                onChange={(e) => onPrivacyPreferenceChange(e.target.checked)}
+                className="mt-1 h-4 w-4 text-black border-gray-300 rounded focus:ring-black focus:ring-2"
+              />
+              <span className="text-sm text-gray-600 leading-relaxed">
+                Keep my order private (Do not use for marketing or social media)
+              </span>
+            </label>
           </div>
         )}
 

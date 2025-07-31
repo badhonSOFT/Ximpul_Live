@@ -75,6 +75,8 @@ export const BuySection = () => {
             handleOrderSubmit={buySection.handleOrderSubmit}
             isSubmitting={buySection.orderMutation.isPending}
             isPaymentMethodLocked={buySection.isPaymentMethodLocked}
+            privacyPreference={buySection.privacyPreference}
+            setPrivacyPreference={buySection.setPrivacyPreference}
           />
         )}
       </div>

@@ -90,6 +90,7 @@ export const AdminNavigation = () => {
   const navigation = [
     { name: 'Dashboard', href: '/admin/dashboard', icon: BarChart3 },
     { name: 'Orders', href: '/admin/orders', icon: Package },
+    { name: 'Reports', href: '/admin/reports', icon: BarChart3 },
     { name: 'Customers', href: '/admin/customers', icon: Users },
     { name: 'Products', href: '/admin/products', icon: ShoppingBag },
   ];
