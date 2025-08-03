@@ -12,6 +12,31 @@ interface AccessoriesCarouselProps {
 
 export const AccessoriesCarousel = ({ accessories, selectedAccessories, selectedColor, selectedEdition, onAccessoryToggle }: AccessoriesCarouselProps) => {
   const isDisabled = !selectedColor || selectedEdition !== 'base';
+  
+  // Check if accessory is out of stock based on selected color
+  const isOutOfStock = (accessory: Accessory) => {
+    if (accessory.name.toLowerCase() === 'straw cap') {
+      if (!selectedColor) return false; // Don't show out of stock if no color selected
+      if (selectedColor === 'obsidian') {
+        return (accessory.stock_black || 0) <= 0;
+      } else if (selectedColor === 'graphite') {
+        return (accessory.stock_grey || 0) <= 0;
+      }
+    }
+    return (accessory.stock_default || 0) <= 0;
+  };
+  
+  // Handle accessory toggle with stock check
+  const handleAccessoryClick = (accessory: Accessory) => {
+    if (isDisabled) return;
+    
+    if (isOutOfStock(accessory)) {
+      alert(`${accessory.name} is out of stock`);
+      return;
+    }
+    
+    onAccessoryToggle(accessory.name);
+  };
 
   // Filter out Silicone Sleeve and Standard Cap, then sort remaining accessories
   const filteredAccessories = accessories.filter(accessory => 
@@ -76,30 +101,41 @@ export const AccessoriesCarousel = ({ accessories, selectedAccessories, selected
       </div>
       <div className="p-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {sortedAccessories.map((accessory, index) => (
+          {sortedAccessories.map((accessory, index) => {
+            const outOfStock = isOutOfStock(accessory);
+            return (
             <div 
               key={index}
               className={`group relative p-3 rounded-2xl border-2 transition-all duration-300 cursor-pointer ${
-                isDisabled 
-                  ? 'border-gray-100 cursor-not-allowed bg-gray-50' 
+                isDisabled || outOfStock
+                  ? 'border-gray-100 cursor-not-allowed bg-gray-50 opacity-60' 
                   : selectedAccessories.includes(accessory.name) 
                     ? 'border-gray-900 bg-gray-100 shadow-lg shadow-gray-200' 
                     : 'border-gray-100 bg-white hover:border-gray-200 hover:shadow-md'
               }`} 
-              onClick={() => !isDisabled && onAccessoryToggle(accessory.name)}
+              onClick={() => handleAccessoryClick(accessory)}
             >
               {/* Selection Indicator */}
               <div className={`absolute top-3 right-3 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all duration-300 ${
-                selectedAccessories.includes(accessory.name) && !isDisabled
+                selectedAccessories.includes(accessory.name) && !isDisabled && !outOfStock
                   ? 'bg-gray-900 border-gray-900' 
                   : 'border-gray-300 bg-white'
               }`}>
-                {selectedAccessories.includes(accessory.name) && !isDisabled ? (
+                {selectedAccessories.includes(accessory.name) && !isDisabled && !outOfStock ? (
                   <Check className="w-3 h-3 text-white" />
+                ) : outOfStock ? (
+                  <span className="text-red-500 text-xs font-bold">✕</span>
                 ) : (
                   <Plus className="w-3 h-3 text-gray-400" />
                 )}
               </div>
+              
+              {/* Out of Stock Badge */}
+              {outOfStock && (
+                <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-red-500 text-white px-2 py-1 rounded text-xs font-bold">
+                  OUT OF STOCK
+                </div>
+              )}
 
               {/* Product Image */}
               <div className="flex justify-center mb-3">
@@ -130,17 +166,15 @@ export const AccessoriesCarousel = ({ accessories, selectedAccessories, selected
                 </p>
                 <div className="pt-2">
                   <span className={`font-bold text-sm ${
-                    selectedAccessories.includes(accessory.name) && !isDisabled
-                      ? 'text-gray-900' 
-                      : 'text-gray-900'
+                    outOfStock ? 'text-red-500' : 'text-gray-900'
                   }`}>
-                    +{accessory.price} BDT
+                    {outOfStock ? 'Out of Stock' : `+${accessory.price} BDT`}
                   </span>
                 </div>
               </div>
 
               {/* Hover Effect */}
-              {!isDisabled && (
+              {!isDisabled && !outOfStock && (
                 <div className={`absolute inset-0 rounded-2xl transition-all duration-300 ${
                   selectedAccessories.includes(accessory.name)
                     ? 'ring-2 ring-gray-900 ring-opacity-50' 
@@ -148,7 +182,8 @@ export const AccessoriesCarousel = ({ accessories, selectedAccessories, selected
                 }`} />
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
         <p className="text-xs text-gray-500 mt-4 text-center">
           Note: Accessories color will match your selected bottle color

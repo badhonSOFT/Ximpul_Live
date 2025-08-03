@@ -30,7 +30,78 @@ export const PaymentSuccess = () => {
 
         if (error) throw error;
 
-        // 2. Send confirmation emails after successful payment
+        // 2. Deduct stock for successful online payment
+        const { data: editionData, error: editionError } = await supabaseAdmin
+          .from('products')
+          .select('*')
+          .eq('value', order.selected_edition)
+          .single();
+
+        if (!editionError && editionData) {
+          const stockField = order.selected_color === 'obsidian' ? 'stock_black' : 'stock_grey';
+          const currentStock = editionData[stockField] || 0;
+          
+          if (currentStock > 0) {
+            await supabaseAdmin
+              .from('products')
+              .update({ [stockField]: currentStock - 1 })
+              .eq('value', order.selected_edition);
+            
+            // Log stock change
+            await supabaseAdmin
+              .from('stock_logs')
+              .insert({
+                item_type: 'product',
+                item_name: order.selected_edition,
+                color: order.selected_color,
+                change_amount: -1,
+                reason: `Online payment completed - Order ${order.order_id}`,
+                previous_stock: currentStock,
+                new_stock: currentStock - 1
+              });
+          }
+        }
+
+        // 3. Deduct accessory stock
+        if (order.selected_accessories && order.selected_accessories.length > 0) {
+          for (const accessoryName of order.selected_accessories) {
+            const { data: accessoryData, error: accessoryError } = await supabaseAdmin
+              .from('accessories')
+              .select('*')
+              .eq('name', accessoryName)
+              .single();
+
+            if (!accessoryError && accessoryData) {
+              let stockField = 'stock_default';
+              if (accessoryName.toLowerCase() === 'straw cap') {
+                stockField = order.selected_color === 'obsidian' ? 'stock_black' : 'stock_grey';
+              }
+              
+              const currentStock = accessoryData[stockField] || 0;
+              if (currentStock > 0) {
+                await supabaseAdmin
+                  .from('accessories')
+                  .update({ [stockField]: currentStock - 1 })
+                  .eq('name', accessoryName);
+                
+                // Log accessory stock change
+                await supabaseAdmin
+                  .from('stock_logs')
+                  .insert({
+                    item_type: 'accessory',
+                    item_name: accessoryName,
+                    color: accessoryName.toLowerCase() === 'straw cap' ? order.selected_color : 'default',
+                    change_amount: -1,
+                    reason: `Online payment completed - Order ${order.order_id}`,
+                    previous_stock: currentStock,
+                    new_stock: currentStock - 1
+                  });
+              }
+            }
+          }
+        }
+
+        // 4. Send confirmation emails after successful payment
         await sendOrderEmails({
           id: order.id,
           order_id: order.order_id,
@@ -45,7 +116,7 @@ export const PaymentSuccess = () => {
           payment_method: order.payment_method
         });
 
-        // 3. Redirect to thank you page
+        // 5. Redirect to thank you page
         const searchParams = new URLSearchParams({
           orderId: order.id,
           paymentMethod: 'online',

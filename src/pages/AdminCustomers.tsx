@@ -7,8 +7,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useOrders, Order } from '@/hooks/useOrders';
 import { 
   User, Mail, Phone, Package, Search, RefreshCw, 
-  Calendar, MapPin, ShoppingBag, ChevronRight, Eye
+  Calendar, MapPin, ShoppingBag, ChevronRight, Eye,
+  ChevronLeft, Filter, FileSpreadsheet
 } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface Customer {
   name: string;
@@ -26,6 +28,8 @@ export const AdminCustomers = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
 
   // Process orders to get unique customers
   useEffect(() => {
@@ -86,6 +90,41 @@ export const AdminCustomers = () => {
     );
   });
 
+  // Pagination logic
+  const totalPages = Math.ceil(filteredCustomers.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const paginatedCustomers = filteredCustomers.slice(startIndex, startIndex + itemsPerPage);
+
+  // Reset to first page when search changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm]);
+
+  const exportCustomers = () => {
+    const data = filteredCustomers.map(customer => ({
+      'Name': customer.name,
+      'Phone': customer.phone,
+      'Email': customer.email || '',
+      'Address': customer.address.replace(/\n/g, ' '),
+      'Total Orders': customer.orders.length,
+      'Total Spent (BDT)': customer.totalSpent,
+      'Last Order Date': new Date(customer.lastOrderDate).toLocaleDateString(),
+      'Customer Since': new Date(customer.orders[customer.orders.length - 1].created_at).toLocaleDateString()
+    }));
+
+    const headers = Object.keys(data[0] || {});
+    const csvContent = [headers, ...data.map(row => headers.map(h => row[h]))]
+      .map(row => row.map(field => `"${field}"`).join(','))
+      .join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `ximpul-customers-${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+    toast.success('Customer list exported successfully');
+  };
+
   if (isLoading) {
     return (
       <div className="flex justify-center items-center h-64">
@@ -98,105 +137,130 @@ export const AdminCustomers = () => {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Customers</h1>
-          <p className="text-gray-500 mt-1">View and manage your customer base</p>
+    <div className="min-h-screen bg-gray-50/30">
+      <div className="max-w-7xl mx-auto p-6 space-y-8">
+        {/* Header */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+          <div className="flex justify-between items-center">
+            <div>
+              <h1 className="text-3xl font-bold text-gray-900 mb-2">Customer Management</h1>
+              <p className="text-gray-600">View and manage your customer base efficiently</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <Button 
+                onClick={exportCustomers}
+                variant="outline" 
+                className="flex items-center gap-2 h-10 px-4 border-gray-300 hover:bg-gray-50"
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                Export CSV
+              </Button>
+              <Button 
+                onClick={handleRefresh} 
+                variant="outline" 
+                className="flex items-center gap-2 h-10 px-4 border-gray-300 hover:bg-gray-50"
+                disabled={refreshing}
+              >
+                <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+                Refresh
+              </Button>
+            </div>
+          </div>
         </div>
-        <Button 
-          onClick={handleRefresh} 
-          variant="outline" 
-          className="flex items-center gap-2"
-          disabled={refreshing}
-        >
-          <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-          Refresh
-        </Button>
-      </div>
 
-      {/* Customer Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="shadow-sm hover:shadow transition-shadow">
-          <CardContent className="pt-6">
-            <div className="flex justify-between items-center">
-              <div>
-                <p className="text-sm text-gray-500">Total Customers</p>
-                <p className="text-2xl font-bold">{customers.length}</p>
-              </div>
-              <div className="p-2 bg-primary/10 rounded-full">
-                <User className="h-5 w-5 text-primary" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card className="shadow-sm hover:shadow transition-shadow">
-          <CardContent className="pt-6">
-            <div className="flex justify-between items-center">
-              <div>
-                <p className="text-sm text-gray-500">Total Orders</p>
-                <p className="text-2xl font-bold">{orders.length}</p>
-              </div>
-              <div className="p-2 bg-primary/10 rounded-full">
-                <Package className="h-5 w-5 text-primary" />
+        {/* Customer Stats */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">Customer Statistics</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-6 border border-blue-200">
+              <div className="flex justify-between items-center">
+                <div>
+                  <p className="text-sm font-medium text-blue-700">Total Customers</p>
+                  <p className="text-3xl font-bold text-blue-800">{customers.length}</p>
+                </div>
+                <div className="p-3 bg-blue-200 rounded-lg">
+                  <User className="h-6 w-6 text-blue-700" />
+                </div>
               </div>
             </div>
-          </CardContent>
-        </Card>
-        
-        <Card className="shadow-sm hover:shadow transition-shadow">
-          <CardContent className="pt-6">
-            <div className="flex justify-between items-center">
-              <div>
-                <p className="text-sm text-gray-500">Total Revenue</p>
-                <p className="text-2xl font-bold">
-                  {orders.reduce((sum, order) => sum + order.total_amount, 0).toLocaleString()} BDT
-                </p>
-              </div>
-              <div className="p-2 bg-primary/10 rounded-full">
-                <ShoppingBag className="h-5 w-5 text-primary" />
+            
+            <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-6 border border-green-200">
+              <div className="flex justify-between items-center">
+                <div>
+                  <p className="text-sm font-medium text-green-700">Total Orders</p>
+                  <p className="text-3xl font-bold text-green-800">{orders.filter(o => o.order_status !== 'pending_payment' && o.order_status !== 'cancelled').length}</p>
+                </div>
+                <div className="p-3 bg-green-200 rounded-lg">
+                  <Package className="h-6 w-6 text-green-700" />
+                </div>
               </div>
             </div>
-          </CardContent>
-        </Card>
-      </div>
+            
+            <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-6 border border-purple-200">
+              <div className="flex justify-between items-center">
+                <div>
+                  <p className="text-sm font-medium text-purple-700">Total Revenue</p>
+                  <p className="text-3xl font-bold text-purple-800">
+                    {orders.filter(o => o.order_status !== 'pending_payment' && o.order_status !== 'cancelled').reduce((sum, order) => sum + order.total_amount, 0).toLocaleString()} BDT
+                  </p>
+                </div>
+                <div className="p-3 bg-purple-200 rounded-lg">
+                  <ShoppingBag className="h-6 w-6 text-purple-700" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
 
-      {/* Search */}
-      <Card className="shadow-sm hover:shadow transition-shadow">
-        <CardContent className="pt-6">
+        {/* Search */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+          <div className="flex items-center gap-2 mb-4">
+            <Filter className="h-5 w-5 text-gray-600" />
+            <h2 className="text-lg font-semibold text-gray-900">Search Customers</h2>
+          </div>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
             <Input
               placeholder="Search customers by name, phone, email, or address..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
+              className="pl-10 h-10 border-gray-300 focus:border-blue-500 focus:ring-blue-500"
             />
           </div>
-        </CardContent>
-      </Card>
+          {searchTerm && (
+            <div className="mt-3 text-sm text-gray-600">
+              Found {filteredCustomers.length} customer{filteredCustomers.length !== 1 ? 's' : ''} matching "{searchTerm}"
+            </div>
+          )}
+        </div>
 
-      {/* Customers List */}
-      <Card className="shadow-sm hover:shadow transition-shadow overflow-hidden">
-        <CardHeader className="pb-2">
-          <div className="flex justify-between items-center">
-            <CardTitle>Customer List</CardTitle>
-            <CardDescription>
-              {filteredCustomers.length} of {customers.length} customers
-            </CardDescription>
+        {/* Customers List */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+          <div className="bg-gray-50 px-6 py-4 border-b border-gray-200">
+            <div className="flex justify-between items-center">
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900">Customer List</h3>
+                <p className="text-sm text-gray-600 mt-1">
+                  {filteredCustomers.length} customer{filteredCustomers.length !== 1 ? 's' : ''} found
+                </p>
+              </div>
+              {filteredCustomers.length > itemsPerPage && (
+                <div className="text-sm text-gray-500 bg-white px-3 py-1 rounded-md border border-gray-200">
+                  Showing {startIndex + 1}-{Math.min(startIndex + itemsPerPage, filteredCustomers.length)} of {filteredCustomers.length}
+                </div>
+              )}
+            </div>
           </div>
-        </CardHeader>
-        <CardContent>
+          <div className="p-6">
           <div className="space-y-4">
-            {filteredCustomers.length === 0 ? (
+            {paginatedCustomers.length === 0 ? (
               <div className="text-center py-12">
                 <User className="h-12 w-12 text-gray-300 mx-auto mb-3" />
                 <h3 className="text-lg font-medium text-gray-900">No customers found</h3>
                 <p className="text-gray-500 mt-1">Try adjusting your search to find what you're looking for.</p>
               </div>
             ) : (
-              filteredCustomers.map((customer, index) => (
+              paginatedCustomers.map((customer, index) => (
                 <div key={index} className="border rounded-lg p-4 hover:bg-gray-50 transition-colors">
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="flex-1">
@@ -427,9 +491,69 @@ export const AdminCustomers = () => {
                 </div>
               ))
             )}
+            
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between mt-6 pt-4 border-t">
+                <div className="text-sm text-gray-500">
+                  Page {currentPage} of {totalPages}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+                    disabled={currentPage === 1}
+                    className="flex items-center gap-1"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                    Previous
+                  </Button>
+                  
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                      let pageNum;
+                      if (totalPages <= 5) {
+                        pageNum = i + 1;
+                      } else if (currentPage <= 3) {
+                        pageNum = i + 1;
+                      } else if (currentPage >= totalPages - 2) {
+                        pageNum = totalPages - 4 + i;
+                      } else {
+                        pageNum = currentPage - 2 + i;
+                      }
+                      
+                      return (
+                        <Button
+                          key={pageNum}
+                          variant={currentPage === pageNum ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => setCurrentPage(pageNum)}
+                          className="w-8 h-8 p-0"
+                        >
+                          {pageNum}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                  
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
+                    disabled={currentPage === totalPages}
+                    className="flex items-center gap-1"
+                  >
+                    Next
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
-        </CardContent>
-      </Card>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

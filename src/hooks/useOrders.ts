@@ -111,6 +111,96 @@ export const useOrders = () => {
     try {
       console.log('Updating order status:', { orderId, newStatus, adminId, notes });
       
+      // Get current order data first
+      const { data: orderData, error: orderError } = await supabaseAdmin
+        .from('orders')
+        .select('*')
+        .eq('id', orderId)
+        .single();
+
+      if (orderError) {
+        console.error('Error fetching order:', orderError);
+        throw orderError;
+      }
+
+      // Check if we need to deduct stock (when changing to shipped or delivered)
+      const shouldDeductStock = (newStatus === 'shipped' || newStatus === 'delivered') && 
+                               orderData.payment_method === 'cod' && 
+                               !['shipped', 'delivered'].includes(orderData.order_status);
+
+      if (shouldDeductStock) {
+        // Deduct product stock
+        const { data: editionData, error: editionError } = await supabaseAdmin
+          .from('products')
+          .select('*')
+          .eq('value', orderData.selected_edition)
+          .single();
+
+        if (!editionError && editionData) {
+          const stockField = orderData.selected_color === 'obsidian' ? 'stock_black' : 'stock_grey';
+          const currentStock = editionData[stockField] || 0;
+          
+          if (currentStock > 0) {
+            await supabaseAdmin
+              .from('products')
+              .update({ [stockField]: currentStock - 1 })
+              .eq('value', orderData.selected_edition);
+            
+            // Log product stock change
+            await supabaseAdmin
+              .from('stock_logs')
+              .insert({
+                item_type: 'product',
+                item_name: orderData.selected_edition,
+                color: orderData.selected_color,
+                change_amount: -1,
+                reason: `Order ${newStatus} - Order ${orderData.order_id}`,
+                previous_stock: currentStock,
+                new_stock: currentStock - 1
+              });
+          }
+        }
+
+        // Deduct accessory stock
+        if (orderData.selected_accessories && orderData.selected_accessories.length > 0) {
+          for (const accessoryName of orderData.selected_accessories) {
+            const { data: accessoryData, error: accessoryError } = await supabaseAdmin
+              .from('accessories')
+              .select('*')
+              .eq('name', accessoryName)
+              .single();
+
+            if (!accessoryError && accessoryData) {
+              let stockField = 'stock_default';
+              if (accessoryName.toLowerCase() === 'straw cap') {
+                stockField = orderData.selected_color === 'obsidian' ? 'stock_black' : 'stock_grey';
+              }
+              
+              const currentStock = accessoryData[stockField] || 0;
+              if (currentStock > 0) {
+                await supabaseAdmin
+                  .from('accessories')
+                  .update({ [stockField]: currentStock - 1 })
+                  .eq('name', accessoryName);
+                
+                // Log accessory stock change
+                await supabaseAdmin
+                  .from('stock_logs')
+                  .insert({
+                    item_type: 'accessory',
+                    item_name: accessoryName,
+                    color: accessoryName.toLowerCase() === 'straw cap' ? orderData.selected_color : 'default',
+                    change_amount: -1,
+                    reason: `Order ${newStatus} - Order ${orderData.order_id}`,
+                    previous_stock: currentStock,
+                    new_stock: currentStock - 1
+                  });
+              }
+            }
+          }
+        }
+      }
+      
       const { data, error } = await supabaseAdmin
         .from('orders')
         .update({
@@ -136,7 +226,8 @@ export const useOrders = () => {
         )
       );
       
-      toast.success('Order status updated successfully');
+      const stockMessage = shouldDeductStock ? ' and stock deducted' : '';
+      toast.success(`Order status updated successfully${stockMessage}`);
       
     } catch (err: any) {
       console.error('Error updating order:', err);

@@ -6,6 +6,8 @@ export interface Edition {
   price: number;
   description: string;
   image_url?: string;
+  stock_black?: number;
+  stock_grey?: number;
 }
 
 export interface Color {
@@ -19,6 +21,9 @@ export interface Accessory {
   name: string;
   price: number;
   note: string;
+  stock_black?: number;
+  stock_grey?: number;
+  stock_default?: number;
 }
 
 export interface BuyState {

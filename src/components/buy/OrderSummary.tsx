@@ -48,6 +48,17 @@ export const OrderSummary = ({
   const subtotal = basePrice + accessoriesPrice + engravingPrice;
   const totalPrice = subtotal + deliveryFee;
 
+  // Check if selected edition and color is out of stock
+  const isOutOfStock = () => {
+    if (!selectedEdition || !selectedColor) return false;
+    const selectedEditionData = editions.find(e => e.value === selectedEdition);
+    if (!selectedEditionData) return false;
+    
+    const stockField = selectedColor === 'obsidian' ? 'stock_black' : 'stock_grey';
+    const stock = selectedEditionData[stockField] || 0;
+    return stock <= 0;
+  };
+
   // Email is optional, so don't require it for form validation
   const isFormValid = customerName && customerPhone && selectedEdition && selectedColor && customerAddress;
 
@@ -133,6 +144,14 @@ export const OrderSummary = ({
                 Keep my order private (Do not use for marketing or social media)
               </span>
             </label>
+          </div>
+        )}
+
+        {isOutOfStock() && (
+          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+            <p className="text-sm text-red-600 font-medium">
+              Your selected edition is out of stock. For that reason, the delivery will delay to 2 to 3 weeks.
+            </p>
           </div>
         )}
 

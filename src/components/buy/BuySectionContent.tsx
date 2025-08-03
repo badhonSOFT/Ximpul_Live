@@ -90,6 +90,7 @@ export const BuySectionContent = (props: BuySectionContentProps) => {
           selectedColor={props.selectedColor}
           selectedEdition={props.selectedEdition}
           onColorChange={props.setSelectedColor}
+          editions={props.editions}
         />
 
         {props.accessories.length > 0 ? (

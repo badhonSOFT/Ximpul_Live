@@ -1,5 +1,6 @@
-
+import { useState } from 'react';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Check, Lock } from 'lucide-react';
 import { Color } from '@/types/buySection';
 
@@ -8,10 +9,39 @@ interface ColorSelectorProps {
   selectedColor: string;
   selectedEdition: string;
   onColorChange: (value: string) => void;
+  editions: any[];
 }
 
-export const ColorSelector = ({ colors, selectedColor, selectedEdition, onColorChange }: ColorSelectorProps) => {
+export const ColorSelector = ({ colors, selectedColor, selectedEdition, onColorChange, editions }: ColorSelectorProps) => {
   const isDisabled = !selectedEdition;
+  const [showStockAlert, setShowStockAlert] = useState(false);
+  const [pendingColor, setPendingColor] = useState('');
+  
+  const handleColorChange = (colorValue: string) => {
+    const selectedEditionData = editions.find(e => e.value === selectedEdition);
+    if (selectedEditionData) {
+      const stockField = colorValue === 'obsidian' ? 'stock_black' : 'stock_grey';
+      const stock = selectedEditionData[stockField] || 0;
+      
+      if (stock <= 0) {
+        setPendingColor(colorValue);
+        setShowStockAlert(true);
+        return;
+      }
+    }
+    onColorChange(colorValue);
+  };
+  
+  const handleConfirmSelection = () => {
+    onColorChange(pendingColor);
+    setShowStockAlert(false);
+    setPendingColor('');
+  };
+  
+  const handleCancelSelection = () => {
+    setShowStockAlert(false);
+    setPendingColor('');
+  };
 
   return (
     <div className={`bg-white rounded-xl border border-gray-200 overflow-hidden ${isDisabled ? 'opacity-50' : ''}`}>
@@ -27,7 +57,7 @@ export const ColorSelector = ({ colors, selectedColor, selectedEdition, onColorC
       <div className="p-6">
         <RadioGroup 
           value={selectedColor} 
-          onValueChange={selectedEdition ? onColorChange : undefined} 
+          onValueChange={selectedEdition ? handleColorChange : undefined} 
           className="space-y-3"
           disabled={isDisabled}
         >
@@ -51,6 +81,21 @@ export const ColorSelector = ({ colors, selectedColor, selectedEdition, onColorC
           ))}
         </RadioGroup>
       </div>
+      
+      <AlertDialog open={showStockAlert} onOpenChange={setShowStockAlert}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Out of Stock Notice</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your selected edition is out of stock. For that reason, the delivery will delay to 2 to 3 weeks.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={handleCancelSelection}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmSelection}>Confirm Selection</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

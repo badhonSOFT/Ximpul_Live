@@ -14,7 +14,8 @@ import {
   Package, Truck, CheckCircle, AlertTriangle, Clock, 
   CreditCard, MapPin, FileText, User, Phone, Mail, 
   X, ArrowUpRight, Trash2, Shield, ChevronLeft, ChevronRight,
-  Download, FileSpreadsheet, FileText as FilePdf, Printer, Receipt
+  Download, FileSpreadsheet, FileText as FilePdf, Printer, Receipt,
+  Banknote, Smartphone
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -40,6 +41,7 @@ export const AdminOrders = () => {
   const { adminUser } = useAdminAuth();
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [activeTab, setActiveTab] = useState('all');
+  const [activeStatusTab, setActiveStatusTab] = useState('all_status');
   const [privacyFilter, setPrivacyFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusUpdateNotes, setStatusUpdateNotes] = useState('');
@@ -52,7 +54,7 @@ export const AdminOrders = () => {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const [itemsPerPage, setItemsPerPage] = useState(10);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
@@ -359,6 +361,33 @@ export const AdminOrders = () => {
     );
   };
 
+  const PaymentMethodBadge = ({ method }: { method: string }) => {
+    if (method.toLowerCase() === 'online') {
+      return (
+        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800 border border-blue-200">
+          <Smartphone className="w-3 h-3 mr-1" />
+          Online
+        </span>
+      );
+    }
+    
+    if (method.toLowerCase() === 'cod') {
+      return (
+        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800 border border-green-200">
+          <Banknote className="w-3 h-3 mr-1" />
+          COD
+        </span>
+      );
+    }
+    
+    return (
+      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800 border border-gray-200">
+        <CreditCard className="w-3 h-3 mr-1" />
+        {method}
+      </span>
+    );
+  };
+
   if (isLoading) {
     return (
       <div className="flex justify-center items-center h-64">
@@ -618,45 +647,129 @@ export const AdminOrders = () => {
           </div>
         </div>
 
-      {/* Orders Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid grid-cols-7 w-full bg-white border border-gray-200 p-1 rounded-lg">
-          <TabsTrigger value="all" className="data-[state=active]:bg-gray-900 data-[state=active]:text-white">
-            All ({orderStats.total})
-          </TabsTrigger>
-          <TabsTrigger value="pending" className="data-[state=active]:bg-yellow-500 data-[state=active]:text-white">
-            Pending ({orderStats.pending})
-          </TabsTrigger>
-          <TabsTrigger value="processing" className="data-[state=active]:bg-blue-500 data-[state=active]:text-white">
-            Processing ({orderStats.processing})
-          </TabsTrigger>
-          <TabsTrigger value="shipped" className="data-[state=active]:bg-purple-500 data-[state=active]:text-white">
-            Shipped ({orderStats.shipped})
-          </TabsTrigger>
-          <TabsTrigger value="delivered" className="data-[state=active]:bg-green-500 data-[state=active]:text-white">
-            Delivered ({orderStats.delivered})
-          </TabsTrigger>
-          <TabsTrigger value="cancelled" className="data-[state=active]:bg-red-500 data-[state=active]:text-white">
-            Cancelled ({orderStats.cancelled})
-          </TabsTrigger>
-          <TabsTrigger value="pending_payment" className="data-[state=active]:bg-orange-500 data-[state=active]:text-white">
-            Payment ({orders.filter(o => o.order_status === 'pending_payment').length})
-          </TabsTrigger>
-        </TabsList>
+      {/* Payment Method Tabs */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <h2 className="text-lg font-semibold text-gray-900 mb-4">Order Categories</h2>
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+          <TabsList className="grid grid-cols-4 w-full bg-white border border-gray-200 p-1 rounded-lg">
+            <TabsTrigger value="all" className="data-[state=active]:bg-gray-900 data-[state=active]:text-white">
+              All Orders ({orderStats.total})
+            </TabsTrigger>
+            <TabsTrigger value="online" className="data-[state=active]:bg-blue-500 data-[state=active]:text-white">
+              Online Payment ({orders.filter(o => o.payment_method === 'online').length})
+            </TabsTrigger>
+            <TabsTrigger value="cod" className="data-[state=active]:bg-green-500 data-[state=active]:text-white">
+              Cash on Delivery ({orders.filter(o => o.payment_method === 'cod').length})
+            </TabsTrigger>
+            <TabsTrigger value="leads" className="data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+              Leads ({orders.filter(o => o.order_status === 'pending_payment').length})
+            </TabsTrigger>
+          </TabsList>
+          
+          {/* Order Status Tabs */}
+          <div className="bg-gradient-to-r from-gray-50 to-blue-50 rounded-lg p-4 border border-blue-100">
+            <h3 className="text-sm font-medium text-gray-700 mb-3">Filter by Status</h3>
+            <div className="grid grid-cols-6 gap-2">
+              <Button 
+                variant={activeStatusTab === 'all_status' ? 'default' : 'outline'} 
+                size="sm" 
+                onClick={() => setActiveStatusTab('all_status')}
+                className={`text-xs ${activeStatusTab === 'all_status' ? 'bg-gray-600 text-white' : 'bg-gray-100 hover:bg-gray-200 border-gray-300'}`}
+              >
+                All Status
+              </Button>
+              <Button 
+                variant={activeStatusTab === 'pending' ? 'default' : 'outline'} 
+                size="sm" 
+                onClick={() => setActiveStatusTab('pending')}
+                className={`text-xs ${activeStatusTab === 'pending' ? 'bg-yellow-600 text-white' : 'bg-yellow-50 hover:bg-yellow-100 border-yellow-200 text-yellow-800'}`}
+              >
+                Pending ({orderStats.pending})
+              </Button>
+              <Button 
+                variant={activeStatusTab === 'processing' ? 'default' : 'outline'} 
+                size="sm" 
+                onClick={() => setActiveStatusTab('processing')}
+                className={`text-xs ${activeStatusTab === 'processing' ? 'bg-blue-600 text-white' : 'bg-blue-50 hover:bg-blue-100 border-blue-200 text-blue-800'}`}
+              >
+                Processing ({orderStats.processing})
+              </Button>
+              <Button 
+                variant={activeStatusTab === 'shipped' ? 'default' : 'outline'} 
+                size="sm" 
+                onClick={() => setActiveStatusTab('shipped')}
+                className={`text-xs ${activeStatusTab === 'shipped' ? 'bg-purple-600 text-white' : 'bg-purple-50 hover:bg-purple-100 border-purple-200 text-purple-800'}`}
+              >
+                Shipped ({orderStats.shipped})
+              </Button>
+              <Button 
+                variant={activeStatusTab === 'delivered' ? 'default' : 'outline'} 
+                size="sm" 
+                onClick={() => setActiveStatusTab('delivered')}
+                className={`text-xs ${activeStatusTab === 'delivered' ? 'bg-green-600 text-white' : 'bg-green-50 hover:bg-green-100 border-green-200 text-green-800'}`}
+              >
+                Delivered ({orderStats.delivered})
+              </Button>
+              <Button 
+                variant={activeStatusTab === 'cancelled' ? 'default' : 'outline'} 
+                size="sm" 
+                onClick={() => setActiveStatusTab('cancelled')}
+                className={`text-xs ${activeStatusTab === 'cancelled' ? 'bg-red-600 text-white' : 'bg-red-50 hover:bg-red-100 border-red-200 text-red-800'}`}
+              >
+                Cancelled ({orderStats.cancelled})
+              </Button>
+            </div>
+          </div>
+        </Tabs>
+      </div>
 
-        {['all', 'pending', 'processing', 'shipped', 'delivered', 'cancelled', 'pending_payment'].map((tab) => {
-          const tabOrders = getFilteredOrders(tab);
+      {/* Orders Content */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+        {[activeTab].map((tab) => {
+          let baseOrders;
+          if (tab === 'online') {
+            baseOrders = orders.filter(order => order.payment_method === 'online');
+          } else if (tab === 'cod') {
+            baseOrders = orders.filter(order => order.payment_method === 'cod');
+          } else if (tab === 'leads') {
+            baseOrders = orders.filter(order => order.order_status === 'pending_payment');
+          } else {
+            baseOrders = orders;
+          }
+          
+          let tabOrders;
+          if (activeStatusTab === 'all_status') {
+            tabOrders = baseOrders;
+          } else {
+            tabOrders = baseOrders.filter(order => order.order_status === activeStatusTab);
+          }
+          
           const tabTotalPages = Math.ceil(tabOrders.length / itemsPerPage);
           const tabStartIndex = (currentPage - 1) * itemsPerPage;
           const tabPaginatedOrders = tabOrders.slice(tabStartIndex, tabStartIndex + itemsPerPage);
           
           return (
             <TabsContent key={tab} value={tab} className="space-y-6">
-              <Card className="shadow-sm hover:shadow transition-shadow overflow-hidden">
+              <Card className={`shadow-sm hover:shadow transition-shadow overflow-hidden ${
+                tab === 'online' ? 'bg-blue-50/30 border-blue-200' :
+                tab === 'cod' ? 'bg-green-50/30 border-green-200' :
+                tab === 'leads' ? 'bg-orange-50/30 border-orange-200' :
+                tab === 'pending' ? 'bg-yellow-50/30 border-yellow-200' :
+                tab === 'processing' ? 'bg-blue-50/30 border-blue-200' :
+                tab === 'shipped' ? 'bg-purple-50/30 border-purple-200' :
+                tab === 'delivered' ? 'bg-green-50/30 border-green-200' :
+                tab === 'cancelled' ? 'bg-red-50/30 border-red-200' :
+                'bg-white border-gray-200'
+              }`}>
                 <CardHeader className="pb-2">
                   <div className="flex justify-between items-center">
                     <CardTitle className="capitalize">
-                      {tab === 'all' ? 'All Orders' : tab.replace('_', ' ')} ({tabOrders.length})
+                      {tab === 'all' ? 'All Orders' : 
+                       tab === 'online' ? 'Online Payment Orders' :
+                       tab === 'cod' ? 'Cash on Delivery Orders' :
+                       tab === 'leads' ? 'Leads (Pending Payment)' :
+                       tab === 'all_status' ? 'All Status Orders' :
+                       tab.replace('_', ' ')} ({tabOrders.length})
                     </CardTitle>
                     <div className="flex items-center gap-4">
                       {tabOrders.length > 0 && (
@@ -690,6 +803,22 @@ export const AdminOrders = () => {
                           </Button>
                         </div>
                       )}
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm text-gray-500">Show:</span>
+                        <Select value={itemsPerPage.toString()} onValueChange={(value) => setItemsPerPage(Number(value))}>
+                          <SelectTrigger className="w-20 h-8">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="10">10</SelectItem>
+                            <SelectItem value="15">15</SelectItem>
+                            <SelectItem value="20">20</SelectItem>
+                            <SelectItem value="25">25</SelectItem>
+                            <SelectItem value="30">30</SelectItem>
+                            <SelectItem value="35">35</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                       {tabOrders.length > itemsPerPage && (
                         <div className="text-sm text-gray-500">
                           Showing {tabStartIndex + 1}-{Math.min(tabStartIndex + itemsPerPage, tabOrders.length)} of {tabOrders.length}
@@ -838,7 +967,10 @@ export const AdminOrders = () => {
                                   <span>Payment Info</span>
                                 </div>
                                 <div className="space-y-1">
-                                  <p className="text-gray-900"><span className="font-medium">Method:</span> {order.payment_method}</p>
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-medium text-gray-900">Method:</span>
+                                    <PaymentMethodBadge method={order.payment_method} />
+                                  </div>
                                   <p className="font-bold text-xl text-primary">{order.total_amount.toLocaleString()} BDT</p>
                                   <div className="flex items-center gap-2 mt-2">
                                     {order.privacy_preference ? (
@@ -966,7 +1098,7 @@ export const AdminOrders = () => {
                       </div>
                       <div className="flex justify-between">
                         <span className="text-gray-500">Payment Method:</span>
-                        <span>{selectedOrder.payment_method}</span>
+                        <PaymentMethodBadge method={selectedOrder.payment_method} />
                       </div>
                       <div className="flex justify-between">
                         <span className="text-gray-500">Privacy:</span>
@@ -1278,7 +1410,7 @@ export const AdminOrders = () => {
             <DialogDescription>Professional invoice for order</DialogDescription>
           </DialogHeader>
           {invoiceOrder && (
-            <div className="space-y-6">
+            <div className="space-y-6 invoice-content">
               {/* Invoice Header */}
               <div className="flex justify-between items-center border-b-2 border-black pb-4">
                 <div className="text-3xl font-bold">XIMPUL</div>
@@ -1311,7 +1443,7 @@ export const AdminOrders = () => {
                     })}</p>
                     <p><span className="font-medium">Order Status:</span> <OrderStatusBadge status={invoiceOrder.order_status} /></p>
                     <p><span className="font-medium">Payment Status:</span> <PaymentStatusBadge status={invoiceOrder.payment_status} /></p>
-                    <p><span className="font-medium">Payment Method:</span> {invoiceOrder.payment_method}</p>
+                    <p className="flex items-center gap-2"><span className="font-medium">Payment Method:</span> <PaymentMethodBadge method={invoiceOrder.payment_method} /></p>
                   </div>
                 </div>
               </div>
@@ -1375,7 +1507,44 @@ export const AdminOrders = () => {
                 <Button variant="outline" onClick={() => setInvoiceOrder(null)}>
                   Close
                 </Button>
-                <Button onClick={() => window.print()} className="flex items-center gap-2">
+                <Button onClick={() => {
+                  const printContent = document.querySelector('.invoice-content')?.innerHTML;
+                  const printWindow = window.open('', '_blank');
+                  if (printWindow && printContent) {
+                    printWindow.document.write(`
+                      <html>
+                        <head>
+                          <title>Invoice - ${invoiceOrder.order_id}</title>
+                          <style>
+                            body { font-family: Arial, sans-serif; margin: 0; padding: 20px; }
+                            .invoice-content { max-width: 800px; margin: 0 auto; }
+                            table { width: 100%; border-collapse: collapse; }
+                            th, td { border: 1px solid #000; padding: 8px; text-align: left; }
+                            th { background-color: #f0f0f0; }
+                            .text-center { text-align: center; }
+                            .font-bold { font-weight: bold; }
+                            .border-b-2 { border-bottom: 2px solid #000; }
+                            .pb-4 { padding-bottom: 16px; }
+                            .mb-3 { margin-bottom: 12px; }
+                            .space-y-1 > * + * { margin-top: 4px; }
+                            .grid-cols-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+                            .w-80 { width: 300px; margin-left: auto; }
+                            @page { size: A4; margin: 1cm; }
+                          </style>
+                        </head>
+                        <body>
+                          <div class="invoice-content">${printContent}</div>
+                        </body>
+                      </html>
+                    `);
+                    printWindow.document.close();
+                    printWindow.focus();
+                    setTimeout(() => {
+                      printWindow.print();
+                      printWindow.close();
+                    }, 250);
+                  }
+                }} className="flex items-center gap-2">
                   <Printer className="h-4 w-4" />
                   Print Invoice
                 </Button>
@@ -1384,26 +1553,28 @@ export const AdminOrders = () => {
               {/* Print Styles */}
               <style jsx>{`
                 @media print {
+                  body { margin: 0; padding: 0; }
                   .no-print { display: none !important; }
-                  .max-w-4xl { max-width: none !important; }
+                  .max-w-4xl { max-width: 100% !important; width: 100% !important; }
                   .overflow-y-auto { overflow: visible !important; }
-                  .max-h-\[90vh\] { max-height: none !important; }
+                  .max-h-\[90vh\] { max-height: none !important; height: auto !important; }
                   .p-6 { padding: 1rem !important; }
-                  .space-y-6 > * + * { margin-top: 1.5rem !important; }
+                  .space-y-6 > * + * { margin-top: 1rem !important; }
                   .grid { display: grid !important; }
                   .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-                  .gap-8 { gap: 2rem !important; }
+                  .gap-8 { gap: 1rem !important; }
                   .border { border: 1px solid #000 !important; }
                   .border-gray-300 { border-color: #000 !important; }
-                  .text-3xl { font-size: 1.875rem !important; }
-                  .text-2xl { font-size: 1.5rem !important; }
-                  .text-lg { font-size: 1.125rem !important; }
+                  .text-3xl { font-size: 1.5rem !important; }
+                  .text-2xl { font-size: 1.25rem !important; }
+                  .text-lg { font-size: 1rem !important; }
                   .font-bold { font-weight: 700 !important; }
                   .bg-gray-50 { background-color: #f9fafb !important; }
                   .rounded-xl { border-radius: 0 !important; }
                   .shadow-sm { box-shadow: none !important; }
                   .w-80 { width: 100% !important; }
                   .justify-end { justify-content: flex-end !important; }
+                  @page { size: A4; margin: 1cm; }
                 }
               `}</style>
             </div>

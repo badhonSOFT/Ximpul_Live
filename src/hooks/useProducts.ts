@@ -22,7 +22,8 @@ export const useProducts = () => {
         description: product.description || '',
         image_url: product.image_url,
         edition: product.edition,
-        stock: product.stock
+        stock_black: product.stock_black || 0,
+        stock_grey: product.stock_grey || 0
       })) as Edition[];
     },
     // Disable caching to always get fresh data
@@ -48,7 +49,10 @@ export const useAccessories = () => {
         id: accessory.id,
         name: accessory.name,
         price: accessory.price,
-        note: accessory.note || ''
+        note: accessory.note || '',
+        stock_black: accessory.stock_black || 0,
+        stock_grey: accessory.stock_grey || 0,
+        stock_default: accessory.stock_default || 0
       })) as Accessory[];
     },
     // Disable caching to always get fresh data
