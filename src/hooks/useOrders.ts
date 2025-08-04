@@ -123,10 +123,11 @@ export const useOrders = () => {
         throw orderError;
       }
 
-      // Check if we need to deduct stock (when changing to shipped or delivered)
+      // Check if we need to deduct stock (only once per order when first changing to shipped or delivered)
       const shouldDeductStock = (newStatus === 'shipped' || newStatus === 'delivered') && 
                                orderData.payment_method === 'cod' && 
-                               !['shipped', 'delivered'].includes(orderData.order_status);
+                               !['shipped', 'delivered'].includes(orderData.order_status) &&
+                               orderData.payment_status !== 'completed';
 
       if (shouldDeductStock) {
         // Deduct product stock
@@ -201,12 +202,19 @@ export const useOrders = () => {
         }
       }
       
+      const updateData: any = {
+        order_status: newStatus,
+        admin_notes: notes || null
+      };
+      
+      // Mark payment as completed when stock is deducted to prevent double deduction
+      if (shouldDeductStock) {
+        updateData.payment_status = 'completed';
+      }
+      
       const { data, error } = await supabaseAdmin
         .from('orders')
-        .update({
-          order_status: newStatus,
-          admin_notes: notes || null
-        })
+        .update(updateData)
         .eq('id', orderId)
         .select();
 
@@ -221,7 +229,12 @@ export const useOrders = () => {
       setOrders(prevOrders => 
         prevOrders.map(order => 
           order.id === orderId 
-            ? { ...order, order_status: newStatus, admin_notes: notes || null }
+            ? { 
+                ...order, 
+                order_status: newStatus, 
+                admin_notes: notes || null,
+                ...(shouldDeductStock && { payment_status: 'completed' })
+              }
             : order
         )
       );
