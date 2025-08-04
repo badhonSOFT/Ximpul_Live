@@ -133,7 +133,7 @@ export const useOrders = () => {
         const { data: editionData, error: editionError } = await supabaseAdmin
           .from('products')
           .select('*')
-          .eq('value', orderData.selected_edition)
+          .eq('edition', orderData.selected_edition)
           .single();
 
         if (!editionError && editionData) {
@@ -144,7 +144,7 @@ export const useOrders = () => {
             await supabaseAdmin
               .from('products')
               .update({ [stockField]: currentStock - 1 })
-              .eq('value', orderData.selected_edition);
+              .eq('edition', orderData.selected_edition);
             
             // Log product stock change
             await supabaseAdmin
@@ -154,7 +154,7 @@ export const useOrders = () => {
                 item_name: orderData.selected_edition,
                 color: orderData.selected_color,
                 change_amount: -1,
-                reason: `Order ${newStatus} - Order ${orderData.order_id}`,
+                reason: `Order ${newStatus} - Order ID: ${orderData.order_id}`,
                 previous_stock: currentStock,
                 new_stock: currentStock - 1
               });
@@ -191,7 +191,7 @@ export const useOrders = () => {
                     item_name: accessoryName,
                     color: accessoryName.toLowerCase() === 'straw cap' ? orderData.selected_color : 'default',
                     change_amount: -1,
-                    reason: `Order ${newStatus} - Order ${orderData.order_id}`,
+                    reason: `Order ${newStatus} - Order ID: ${orderData.order_id}`,
                     previous_stock: currentStock,
                     new_stock: currentStock - 1
                   });

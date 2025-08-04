@@ -31,35 +31,49 @@ export const PaymentSuccess = () => {
         if (error) throw error;
 
         // 2. Deduct stock for successful online payment
+        console.log('Deducting stock for order:', order.order_id, 'Edition:', order.selected_edition, 'Color:', order.selected_color);
+        
         const { data: editionData, error: editionError } = await supabaseAdmin
           .from('products')
           .select('*')
-          .eq('value', order.selected_edition)
+          .eq('edition', order.selected_edition)
           .single();
+
+        console.log('Edition data:', editionData, 'Error:', editionError);
 
         if (!editionError && editionData) {
           const stockField = order.selected_color === 'obsidian' ? 'stock_black' : 'stock_grey';
           const currentStock = editionData[stockField] || 0;
           
+          console.log('Current stock for', stockField, ':', currentStock);
+          
           if (currentStock > 0) {
-            await supabaseAdmin
+            const { error: updateError } = await supabaseAdmin
               .from('products')
               .update({ [stockField]: currentStock - 1 })
-              .eq('value', order.selected_edition);
+              .eq('edition', order.selected_edition);
+            
+            console.log('Stock update error:', updateError);
             
             // Log stock change
-            await supabaseAdmin
+            const { error: logError } = await supabaseAdmin
               .from('stock_logs')
               .insert({
                 item_type: 'product',
                 item_name: order.selected_edition,
                 color: order.selected_color,
                 change_amount: -1,
-                reason: `Online payment completed - Order ${order.order_id}`,
+                reason: `Online payment completed - Order ID: ${order.order_id}`,
                 previous_stock: currentStock,
                 new_stock: currentStock - 1
               });
+            
+            console.log('Stock log error:', logError);
+          } else {
+            console.log('Stock is 0 or negative, not deducting');
           }
+        } else {
+          console.log('Failed to fetch edition data or no data found');
         }
 
         // 3. Deduct accessory stock
@@ -92,7 +106,7 @@ export const PaymentSuccess = () => {
                     item_name: accessoryName,
                     color: accessoryName.toLowerCase() === 'straw cap' ? order.selected_color : 'default',
                     change_amount: -1,
-                    reason: `Online payment completed - Order ${order.order_id}`,
+                    reason: `Online payment completed - Order ID: ${order.order_id}`,
                     previous_stock: currentStock,
                     new_stock: currentStock - 1
                   });
