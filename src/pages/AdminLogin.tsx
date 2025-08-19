@@ -46,6 +46,14 @@ export const AdminLogin = () => {
               Sign In
             </CardTitle>
             <p className="text-gray-500 text-sm mt-1">Access the order management system</p>
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mt-4">
+              <h3 className="text-xs font-semibold text-blue-800 mb-2">Available Roles:</h3>
+              <div className="space-y-1 text-xs text-blue-700">
+                <div><strong>Admin:</strong> Full access + user management</div>
+                <div><strong>Manager:</strong> Orders, reports, customers, products</div>
+                <div><strong>Supervisor:</strong> Orders and basic reporting</div>
+              </div>
+            </div>
           </CardHeader>
           <CardContent className="p-6">
             <form onSubmit={handleSubmit} className="space-y-5">
@@ -68,9 +76,9 @@ export const AdminLogin = () => {
                   <label htmlFor="password" className="block text-sm font-medium text-gray-700">
                     Password
                   </label>
-                  <a href="#" className="text-xs text-primary hover:underline">
-                    Forgot password?
-                  </a>
+                  <div className="text-xs text-gray-500">
+                    Default: admin123, manager123, supervisor123
+                  </div>
                 </div>
                 <Input
                   id="password"

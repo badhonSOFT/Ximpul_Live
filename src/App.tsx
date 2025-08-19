@@ -9,6 +9,7 @@ import { AdminOrders } from "./pages/AdminOrders";
 import { AdminReports } from "./pages/AdminReports";
 import { AdminCustomers } from "./pages/AdminCustomers";
 import { AdminProducts } from "./pages/AdminProducts";
+import { AdminUserManagement } from "./pages/AdminUserManagement";
 import { TestNotifications } from "./pages/TestNotifications";
 import { AdminLayout } from "./components/admin/AdminLayout";
 
@@ -34,6 +35,7 @@ const App = () => (
             <Route path="reports" element={<AdminReports />} />
             <Route path="customers" element={<AdminCustomers />} />
             <Route path="products" element={<AdminProducts />} />
+            <Route path="users" element={<AdminUserManagement />} />
             <Route path="test-notifications" element={<TestNotifications />} />
           </Route>
         </Routes>

@@ -32,6 +32,7 @@ export const PaymentSuccess = () => {
 
         // 2. Deduct stock for successful online payment
         console.log('Deducting stock for order:', order.order_id, 'Edition:', order.selected_edition, 'Color:', order.selected_color);
+        console.log('Full order data:', order);
         
         const { data: editionData, error: editionError } = await supabaseAdmin
           .from('products')
@@ -59,6 +60,7 @@ export const PaymentSuccess = () => {
             const { error: logError } = await supabaseAdmin
               .from('stock_logs')
               .insert({
+                item_id: editionData.id,
                 item_type: 'product',
                 item_name: order.selected_edition,
                 color: order.selected_color,
@@ -68,7 +70,21 @@ export const PaymentSuccess = () => {
                 new_stock: currentStock - 1
               });
             
-            console.log('Stock log error:', logError);
+            if (logError) {
+              console.error('Stock log error:', logError);
+            } else {
+              console.log('Stock log created successfully for product:', order.selected_edition);
+              console.log('Stock log data inserted:', {
+                item_id: editionData.id,
+                item_type: 'product',
+                item_name: order.selected_edition,
+                color: order.selected_color,
+                change_amount: -1,
+                reason: `Online payment completed - Order ID: ${order.order_id}`,
+                previous_stock: currentStock,
+                new_stock: currentStock - 1
+              });
+            }
           } else {
             console.log('Stock is 0 or negative, not deducting');
           }
@@ -99,9 +115,10 @@ export const PaymentSuccess = () => {
                   .eq('name', accessoryName);
                 
                 // Log accessory stock change
-                await supabaseAdmin
+                const { error: accessoryLogError } = await supabaseAdmin
                   .from('stock_logs')
                   .insert({
+                    item_id: accessoryData.id,
                     item_type: 'accessory',
                     item_name: accessoryName,
                     color: accessoryName.toLowerCase() === 'straw cap' ? order.selected_color : 'default',
@@ -110,25 +127,66 @@ export const PaymentSuccess = () => {
                     previous_stock: currentStock,
                     new_stock: currentStock - 1
                   });
+                
+                if (accessoryLogError) {
+                  console.error('Accessory stock log error:', accessoryLogError);
+                } else {
+                  console.log('Accessory stock log created successfully for:', accessoryName);
+                }
               }
             }
           }
         }
 
         // 4. Send confirmation emails after successful payment
-        await sendOrderEmails({
-          id: order.id,
-          order_id: order.order_id,
-          customer_name: order.customer_name,
-          customer_email: order.customer_email,
-          customer_phone: order.customer_phone,
-          customer_address: order.customer_address,
-          selected_edition: order.selected_edition,
-          selected_color: order.selected_color,
-          engraving_text: order.engraving_text,
-          total_amount: order.total_amount,
-          payment_method: order.payment_method
-        });
+        console.log('📧 Sending order emails for online payment...');
+        try {
+          const emailResult = await sendOrderEmails({
+            id: order.id,
+            order_id: order.order_id,
+            customer_name: order.customer_name,
+            customer_email: order.customer_email,
+            customer_phone: order.customer_phone,
+            customer_address: order.customer_address,
+            selected_edition: order.selected_edition,
+            selected_color: order.selected_color,
+            engraving_text: order.engraving_text,
+            total_amount: order.total_amount,
+            payment_method: order.payment_method
+          });
+          
+          console.log('📧 Email result:', emailResult);
+          
+          if (!emailResult.success) {
+            console.error('❌ Email sending failed, trying Supabase function:', emailResult.error);
+            
+            // Fallback to Supabase function
+            try {
+              const { data: supabaseEmailResult, error: supabaseEmailError } = await supabaseAdmin.functions.invoke('send-order-email', {
+                body: {
+                  orderId: order.order_id,
+                  customerName: order.customer_name,
+                  customerEmail: order.customer_email,
+                  customerPhone: order.customer_phone,
+                  selectedEdition: order.selected_edition,
+                  selectedColor: order.selected_color,
+                  totalAmount: order.total_amount,
+                  paymentMethod: order.payment_method
+                }
+              });
+              
+              if (supabaseEmailError) {
+                console.error('❌ Supabase email function failed:', supabaseEmailError);
+              } else {
+                console.log('✅ Supabase email function succeeded:', supabaseEmailResult);
+              }
+            } catch (supabaseError) {
+              console.error('❌ Supabase email function error:', supabaseError);
+            }
+          }
+        } catch (emailError) {
+          console.error('❌ Email sending error:', emailError);
+        }
 
         // 5. Redirect to thank you page
         const searchParams = new URLSearchParams({

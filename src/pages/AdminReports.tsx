@@ -7,14 +7,20 @@ import { useOrders } from '@/hooks/useOrders';
 import { 
   Calendar, TrendingUp, DollarSign, Package, 
   CreditCard, Truck, BarChart3, PieChart,
-  FileSpreadsheet, Download, RefreshCw
+  FileSpreadsheet, Download, RefreshCw, Banknote, Smartphone
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 export const AdminReports = () => {
   const { orders, isLoading, fetchOrders } = useOrders();
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
+  const [dateFrom, setDateFrom] = useState(() => {
+    const date = new Date();
+    date.setMonth(date.getMonth() - 1);
+    return date.toISOString().split('T')[0];
+  });
+  const [dateTo, setDateTo] = useState(() => {
+    return new Date().toISOString().split('T')[0];
+  });
   const [refreshing, setRefreshing] = useState(false);
 
   // Filter orders by date range and exclude pending payment and cancelled orders
@@ -54,8 +60,9 @@ export const AdminReports = () => {
       'Phone': order.customer_phone,
       'Edition': order.selected_edition,
       'Color': order.selected_color === 'obsidian' ? 'OBSIDIAN BLACK' : 'GRAPHITE GREY',
+      'Accessories': order.selected_accessories && order.selected_accessories.length > 0 ? order.selected_accessories.join(', ') : 'None',
       'Payment Method': order.payment_method.toUpperCase(),
-      'Amount (BDT)': order.total_amount,
+      'Amount (৳)': order.total_amount,
       'Status': order.order_status,
       'Payment Status': order.payment_status
     }));
@@ -161,12 +168,12 @@ export const AdminReports = () => {
             <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-6 border border-green-200">
               <div className="flex justify-between items-center">
                 <div>
-                  <p className="text-sm font-medium text-green-700">Total Revenue</p>
-                  <p className="text-3xl font-bold text-green-800">{totalRevenue.toLocaleString()} BDT</p>
+                  <p className="text-sm font-medium text-green-700">Total Revenue Overview</p>
+                  <p className="text-3xl font-bold text-green-800">৳{totalRevenue.toLocaleString()}</p>
                   <p className="text-sm text-green-600 mt-1">{filteredOrders.length} orders</p>
                 </div>
-                <div className="p-3 bg-green-200 rounded-lg">
-                  <DollarSign className="h-6 w-6 text-green-700" />
+                <div className="p-3 bg-green-200 rounded-lg flex items-center justify-center">
+                  <span className="text-2xl font-bold text-green-700">৳</span>
                 </div>
               </div>
             </div>
@@ -175,11 +182,11 @@ export const AdminReports = () => {
               <div className="flex justify-between items-center">
                 <div>
                   <p className="text-sm font-medium text-blue-700">Online Payments</p>
-                  <p className="text-3xl font-bold text-blue-800">{onlineRevenue.toLocaleString()} BDT</p>
+                  <p className="text-3xl font-bold text-blue-800">৳{onlineRevenue.toLocaleString()}</p>
                   <p className="text-sm text-blue-600 mt-1">{onlineOrders.length} orders</p>
                 </div>
                 <div className="p-3 bg-blue-200 rounded-lg">
-                  <CreditCard className="h-6 w-6 text-blue-700" />
+                  <Smartphone className="h-6 w-6 text-blue-700" />
                 </div>
               </div>
             </div>
@@ -188,11 +195,11 @@ export const AdminReports = () => {
               <div className="flex justify-between items-center">
                 <div>
                   <p className="text-sm font-medium text-orange-700">Cash on Delivery</p>
-                  <p className="text-3xl font-bold text-orange-800">{codRevenue.toLocaleString()} BDT</p>
+                  <p className="text-3xl font-bold text-orange-800">৳{codRevenue.toLocaleString()}</p>
                   <p className="text-sm text-orange-600 mt-1">{codOrders.length} orders</p>
                 </div>
                 <div className="p-3 bg-orange-200 rounded-lg">
-                  <Truck className="h-6 w-6 text-orange-700" />
+                  <Banknote className="h-6 w-6 text-orange-700" />
                 </div>
               </div>
             </div>
@@ -224,7 +231,7 @@ export const AdminReports = () => {
                 </div>
                 <div className="bg-orange-50 p-4 rounded-lg">
                   <p className="text-sm text-orange-700">COD Revenue</p>
-                  <p className="text-2xl font-bold text-orange-800">{codRevenue.toLocaleString()} BDT</p>
+                  <p className="text-2xl font-bold text-orange-800">৳{codRevenue.toLocaleString()}</p>
                 </div>
               </div>
               
@@ -268,7 +275,7 @@ export const AdminReports = () => {
                 </div>
                 <div className="bg-blue-50 p-4 rounded-lg">
                   <p className="text-sm text-blue-700">Online Revenue</p>
-                  <p className="text-2xl font-bold text-blue-800">{onlineRevenue.toLocaleString()} BDT</p>
+                  <p className="text-2xl font-bold text-blue-800">৳{onlineRevenue.toLocaleString()}</p>
                 </div>
               </div>
               

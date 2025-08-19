@@ -3,6 +3,7 @@ import express from 'express';
 import nodemailer from 'nodemailer';
 import cors from 'cors';
 import bodyParser from 'body-parser';
+import fetch from 'node-fetch';
 
 const app = express();
 
@@ -22,8 +23,38 @@ const transporter = nodemailer.createTransport({
   auth: {
     user: 'ximpulshop@gmail.com',
     pass: 'grnj yivy gcmd dknp'
-  }
+  },
+  pool: true,
+  maxConnections: 5,
+  rateDelta: 20000,
+  rateLimit: 5
 });
+
+// Backup email service using EmailJS API
+const sendViaEmailJS = async (to, subject, html) => {
+  try {
+    const response = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        service_id: 'service_ximpul',
+        template_id: 'template_order',
+        user_id: 'your_emailjs_user_id',
+        template_params: {
+          to_email: to,
+          subject: subject,
+          message_html: html
+        }
+      })
+    });
+    return response.ok;
+  } catch (error) {
+    console.error('EmailJS backup failed:', error);
+    return false;
+  }
+};
 
 transporter.verify((error, success) => {
   if (error) console.error("SMTP connection error:", error);
@@ -49,6 +80,25 @@ app.post('/send-email', async (req, res) => {
     res.json({ success: true, messageId: info.messageId });
   } catch (error) {
     console.error('Error sending email:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// Test endpoint to send email to hello@sohub.com.bd
+app.post('/test-sohub-email', async (req, res) => {
+  try {
+    console.log('Testing email to hello@sohub.com.bd');
+    const info = await transporter.sendMail({
+      from: '"Ximpul Shop" <ximpulshop@gmail.com>',
+      to: 'hello@sohub.com.bd',
+      subject: 'Test Email - Ximpul System',
+      text: 'This is a test email to verify hello@sohub.com.bd is receiving emails from the Ximpul system.',
+    });
+
+    console.log('Test email sent to hello@sohub.com.bd:', info.messageId);
+    res.json({ success: true, messageId: info.messageId, message: 'Test email sent successfully' });
+  } catch (error) {
+    console.error('Error sending test email to hello@sohub.com.bd:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
@@ -163,17 +213,11 @@ app.post('/send-order-emails', async (req, res) => {
       console.log('Customer email sent:', customerInfo.messageId);
     }
 
-    // Send admin notification email
-    console.log('Sending admin notification email');
+    // Send admin notification emails to both addresses
+    console.log('Sending admin notification emails');
     const paymentStatus = order.payment_method === 'cod' ? 'Cash on Delivery' : (order.payment_method === 'online' ? 'Online Payment' : order.payment_method || 'Not specified');
     
-    const adminInfo = await transporter.sendMail({
-      from: '"Ximpul Shop" <ximpulshop@gmail.com>',
-      to: 'ximpulshop@gmail.com',
-      cc: 'hello@sohub.com.bd',
-      subject: `🔔 New Order Received - ${order.order_id}`,
-      html: `
-      <!DOCTYPE html>
+    const adminEmailContent = `<!DOCTYPE html>
       <html>
       <head>
         <meta charset="utf-8">
@@ -257,12 +301,46 @@ app.post('/send-order-emails', async (req, res) => {
         </div>
       </body>
       </html>
-      `,
-    });
+    `;
     
-    results.push({ type: 'admin', messageId: adminInfo.messageId });
+    // Send admin emails to both addresses using Gmail SMTP
+    const adminEmails = ['hello@sohub.com.bd', 'ximpulshop@gmail.com'];
+    
+    for (const adminEmail of adminEmails) {
+      try {
+        console.log(`Sending admin email to: ${adminEmail}`);
+        
+        const mailOptions = {
+          from: adminEmail === 'hello@sohub.com.bd' ? 'ximpulshop@gmail.com' : '"Ximpul Shop" <ximpulshop@gmail.com>',
+          to: adminEmail,
+          subject: adminEmail === 'hello@sohub.com.bd' ? `Order ${order.order_id}` : `🔔 New Ximpul Order - ${order.order_id}`,
+          html: adminEmailContent,
+          replyTo: 'ximpulshop@gmail.com',
+          headers: adminEmail === 'hello@sohub.com.bd' ? {
+            'Message-ID': `<${Date.now()}.${order.order_id}@gmail.com>`,
+            'X-Mailer': 'Nodemailer',
+            'MIME-Version': '1.0'
+          } : {}
+        }
+        
+        const adminInfo = await transporter.sendMail(mailOptions);
+        
+        results.push({ type: 'admin', to: adminEmail, messageId: adminInfo.messageId });
+        console.log(`✅ Admin email sent to ${adminEmail}:`, adminInfo.messageId);
+        console.log(`Email accepted by server for ${adminEmail}:`, adminInfo.accepted);
+        console.log(`Email rejected by server for ${adminEmail}:`, adminInfo.rejected);
+        
+        // Small delay between emails
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        
+      } catch (emailError) {
+        console.error(`❌ Failed to send admin email to ${adminEmail}:`, emailError.message);
+        console.error(`Full error for ${adminEmail}:`, emailError);
+        results.push({ type: 'admin', to: adminEmail, error: emailError.message });
+      }
+    }
+    
     adminEmailSent = true;
-    console.log('Admin email sent:', adminInfo.messageId);
 
     // Return success response
     console.log('All emails sent successfully');

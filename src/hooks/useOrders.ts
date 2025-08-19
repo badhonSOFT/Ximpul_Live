@@ -7,7 +7,7 @@ import { useNotifications } from '@/contexts/NotificationContext';
 
 export interface Order {
   id: string;
-  order_id: string;
+  order_id: number;
   customer_name: string;
   customer_phone: string;
   customer_email: string | null;
@@ -109,122 +109,62 @@ export const useOrders = () => {
 
   const updateOrderStatus = async (orderId: string, newStatus: string, adminId: string, notes?: string) => {
     try {
-      console.log('Updating order status:', { orderId, newStatus, adminId, notes });
+      console.log('Updating order:', { orderId, newStatus, adminId });
       
-      // Get current order data first
-      const { data: orderData, error: orderError } = await supabaseAdmin
-        .from('orders')
-        .select('*')
-        .eq('id', orderId)
-        .single();
-
-      if (orderError) {
-        console.error('Error fetching order:', orderError);
-        throw orderError;
+      // Get current order data to check if stock should be deducted or restored
+      const currentOrder = orders.find(order => order.id === orderId);
+      if (!currentOrder) {
+        throw new Error('Order not found');
       }
 
-      // Check if we need to deduct stock (only once per order when first changing to shipped or delivered)
-      const shouldDeductStock = (newStatus === 'shipped' || newStatus === 'delivered') && 
-                               orderData.payment_method === 'cod' && 
-                               !['shipped', 'delivered'].includes(orderData.order_status) &&
-                               orderData.payment_status !== 'completed';
+      // Check if stock should be deducted (COD orders shipped/delivered)
+      const shouldDeductStock = currentOrder.payment_method === 'cod' && 
+                               (newStatus === 'shipped' || newStatus === 'delivered') && 
+                               !['shipped', 'delivered'].includes(currentOrder.order_status) &&
+                               currentOrder.payment_status !== 'completed';
 
-      if (shouldDeductStock) {
-        // Deduct product stock
-        const { data: editionData, error: editionError } = await supabaseAdmin
-          .from('products')
-          .select('*')
-          .eq('edition', orderData.selected_edition)
-          .single();
-
-        if (!editionError && editionData) {
-          const stockField = orderData.selected_color === 'obsidian' ? 'stock_black' : 'stock_grey';
-          const currentStock = editionData[stockField] || 0;
-          
-          if (currentStock > 0) {
-            await supabaseAdmin
-              .from('products')
-              .update({ [stockField]: currentStock - 1 })
-              .eq('edition', orderData.selected_edition);
-            
-            // Log product stock change
-            await supabaseAdmin
-              .from('stock_logs')
-              .insert({
-                item_type: 'product',
-                item_name: orderData.selected_edition,
-                color: orderData.selected_color,
-                change_amount: -1,
-                reason: `Order ${newStatus} - Order ID: ${orderData.order_id}`,
-                previous_stock: currentStock,
-                new_stock: currentStock - 1
-              });
-          }
-        }
-
-        // Deduct accessory stock
-        if (orderData.selected_accessories && orderData.selected_accessories.length > 0) {
-          for (const accessoryName of orderData.selected_accessories) {
-            const { data: accessoryData, error: accessoryError } = await supabaseAdmin
-              .from('accessories')
-              .select('*')
-              .eq('name', accessoryName)
-              .single();
-
-            if (!accessoryError && accessoryData) {
-              let stockField = 'stock_default';
-              if (accessoryName.toLowerCase() === 'straw cap') {
-                stockField = orderData.selected_color === 'obsidian' ? 'stock_black' : 'stock_grey';
-              }
-              
-              const currentStock = accessoryData[stockField] || 0;
-              if (currentStock > 0) {
-                await supabaseAdmin
-                  .from('accessories')
-                  .update({ [stockField]: currentStock - 1 })
-                  .eq('name', accessoryName);
-                
-                // Log accessory stock change
-                await supabaseAdmin
-                  .from('stock_logs')
-                  .insert({
-                    item_type: 'accessory',
-                    item_name: accessoryName,
-                    color: accessoryName.toLowerCase() === 'straw cap' ? orderData.selected_color : 'default',
-                    change_amount: -1,
-                    reason: `Order ${newStatus} - Order ID: ${orderData.order_id}`,
-                    previous_stock: currentStock,
-                    new_stock: currentStock - 1
-                  });
-              }
-            }
-          }
-        }
-      }
+      // Check if stock should be restored (any order cancelled that had stock deducted)
+      // For online orders: payment_status = 'completed' AND order_status = 'confirmed'
+      // For COD orders: order_status in ['shipped', 'delivered'] AND payment_status = 'completed'
+      const shouldRestoreStock = newStatus === 'cancelled' && 
+                                currentOrder.order_status !== 'cancelled' &&
+                                (
+                                  // Online orders that were confirmed (stock was deducted)
+                                  (currentOrder.payment_method === 'online' && currentOrder.payment_status === 'completed') ||
+                                  // COD orders that were shipped/delivered (stock was deducted)
+                                  (currentOrder.payment_method === 'cod' && ['shipped', 'delivered'].includes(currentOrder.order_status))
+                                );
       
-      const updateData: any = {
-        order_status: newStatus,
-        admin_notes: notes || null
-      };
-      
-      // Mark payment as completed when stock is deducted to prevent double deduction
-      if (shouldDeductStock) {
-        updateData.payment_status = 'completed';
-      }
+      console.log('Stock restoration check:', {
+        newStatus,
+        paymentMethod: currentOrder.payment_method,
+        currentOrderStatus: currentOrder.order_status,
+        paymentStatus: currentOrder.payment_status,
+        shouldRestoreStock
+      });
       
       const { data, error } = await supabaseAdmin
         .from('orders')
-        .update(updateData)
+        .update({
+          order_status: newStatus,
+          admin_notes: notes || null,
+          // Mark payment as completed for COD orders when shipped/delivered
+          ...(shouldDeductStock && { payment_status: 'completed' })
+        })
         .eq('id', orderId)
         .select();
 
-      if (error) {
-        console.error('Error updating order:', error);
-        throw error;
+      console.log('Update result:', { data, error });
+      
+      if (error) throw error;
+
+      // Handle stock operations
+      if (shouldDeductStock) {
+        await deductStockForOrder(currentOrder, 'COD order shipped/delivered');
+      } else if (shouldRestoreStock) {
+        await restoreStockForOrder(currentOrder);
       }
 
-      console.log('Order updated successfully:', data);
-      
       // Update local state immediately
       setOrders(prevOrders => 
         prevOrders.map(order => 
@@ -239,8 +179,7 @@ export const useOrders = () => {
         )
       );
       
-      const stockMessage = shouldDeductStock ? ' and stock deducted' : '';
-      toast.success(`Order status updated successfully${stockMessage}`);
+      toast.success('Order status updated successfully');
       
     } catch (err: any) {
       console.error('Error updating order:', err);
@@ -252,6 +191,15 @@ export const useOrders = () => {
     try {
       console.log('Updating payment status:', { orderId, newPaymentStatus, adminId, notes });
       
+      // Get current order data to check if stock should be deducted
+      const currentOrder = orders.find(order => order.id === orderId);
+      if (!currentOrder) {
+        throw new Error('Order not found');
+      }
+
+      // Don't deduct stock here for online orders - it's already handled in PaymentSuccess.tsx
+      const shouldDeductStock = false;
+
       const { data, error } = await supabaseAdmin
         .from('orders')
         .update({
@@ -267,6 +215,11 @@ export const useOrders = () => {
       }
 
       console.log('Payment status updated successfully:', data);
+      
+      // Deduct stock for online orders when payment is confirmed
+      if (shouldDeductStock) {
+        await deductStockForOrder(currentOrder, `Online payment confirmed - Order ID: ${currentOrder.order_id}`);
+      }
       
       // Update local state immediately
       setOrders(prevOrders => 
@@ -348,6 +301,220 @@ export const useOrders = () => {
     } catch (err: any) {
       console.error('Error deleting order:', err);
       toast.error(`Failed to delete order: ${err.message}`);
+    }
+  };
+
+  const deductStockForOrder = async (order: Order, reason?: string) => {
+    try {
+      console.log('Deducting stock for order:', order.order_id);
+      
+      const defaultReason = reason || `Online payment confirmed - Order ID: ${order.order_id}`;
+      
+      // Deduct product stock
+      const { data: productData, error: productError } = await supabaseAdmin
+        .from('products')
+        .select('*')
+        .eq('edition', order.selected_edition)
+        .single();
+
+      if (productError) {
+        console.error('Error fetching product:', productError);
+        throw productError;
+      }
+
+      if (productData) {
+        const stockField = order.selected_color === 'obsidian' ? 'stock_black' : 'stock_grey';
+        const currentStock = productData[stockField] || 0;
+
+        if (currentStock > 0) {
+          // Update product stock
+          const { error: updateError } = await supabaseAdmin
+            .from('products')
+            .update({ [stockField]: currentStock - 1 })
+            .eq('edition', order.selected_edition);
+
+          if (updateError) throw updateError;
+
+          // Log stock change
+          await supabaseAdmin
+            .from('stock_logs')
+            .insert({
+              item_id: productData.id,
+              item_type: 'product',
+              item_name: order.selected_edition,
+              color: order.selected_color,
+              change_amount: -1,
+              reason: defaultReason,
+              previous_stock: currentStock,
+              new_stock: currentStock - 1
+            });
+
+          console.log(`Product stock deducted: ${order.selected_edition} ${order.selected_color}`);
+        }
+      }
+
+      // Deduct accessory stock if any accessories are selected
+      if (order.selected_accessories && order.selected_accessories.length > 0) {
+        for (const accessoryName of order.selected_accessories) {
+          const { data: accessoryData, error: accessoryError } = await supabaseAdmin
+            .from('accessories')
+            .select('*')
+            .eq('name', accessoryName)
+            .single();
+
+          if (accessoryError) {
+            console.error('Error fetching accessory:', accessoryError);
+            continue;
+          }
+
+          if (accessoryData) {
+            let stockField = 'stock_default';
+            let currentStock = accessoryData.stock_default || 0;
+            
+            // Handle color-specific accessories (like Straw Cap)
+            if (accessoryName.toLowerCase() === 'straw cap') {
+              stockField = order.selected_color === 'obsidian' ? 'stock_black' : 'stock_grey';
+              currentStock = accessoryData[stockField] || 0;
+            }
+
+            if (currentStock > 0) {
+              // Update accessory stock
+              const { error: updateError } = await supabaseAdmin
+                .from('accessories')
+                .update({ [stockField]: currentStock - 1 })
+                .eq('name', accessoryName);
+
+              if (updateError) throw updateError;
+
+              // Log stock change
+              await supabaseAdmin
+                .from('stock_logs')
+                .insert({
+                  item_id: accessoryData.id,
+                  item_type: 'accessory',
+                  item_name: accessoryName,
+                  color: accessoryName.toLowerCase() === 'straw cap' ? order.selected_color : 'default',
+                  change_amount: -1,
+                  reason: defaultReason,
+                  previous_stock: currentStock,
+                  new_stock: currentStock - 1
+                });
+
+              console.log(`Accessory stock deducted: ${accessoryName}`);
+            }
+          }
+        }
+      }
+
+      toast.success('Stock deducted successfully');
+      
+    } catch (err: any) {
+      console.error('Error deducting stock:', err);
+      toast.error(`Failed to deduct stock: ${err.message}`);
+    }
+  };
+
+  const restoreStockForOrder = async (order: Order) => {
+    try {
+      console.log('Restoring stock for cancelled order:', order.order_id);
+      
+      // Restore product stock
+      const { data: productData, error: productError } = await supabaseAdmin
+        .from('products')
+        .select('*')
+        .eq('edition', order.selected_edition)
+        .single();
+
+      if (productError) {
+        console.error('Error fetching product:', productError);
+        throw productError;
+      }
+
+      if (productData) {
+        const stockField = order.selected_color === 'obsidian' ? 'stock_black' : 'stock_grey';
+        const currentStock = productData[stockField] || 0;
+
+        // Update product stock
+        const { error: updateError } = await supabaseAdmin
+          .from('products')
+          .update({ [stockField]: currentStock + 1 })
+          .eq('edition', order.selected_edition);
+
+        if (updateError) throw updateError;
+
+        // Log stock change
+        await supabaseAdmin
+          .from('stock_logs')
+          .insert({
+            item_id: productData.id,
+            item_type: 'product',
+            item_name: order.selected_edition,
+            color: order.selected_color,
+            change_amount: 1,
+            reason: `Order cancelled - Order ID: ${order.order_id}`,
+            previous_stock: currentStock,
+            new_stock: currentStock + 1
+          });
+
+        console.log(`Product stock restored: ${order.selected_edition} ${order.selected_color}`);
+      }
+
+      // Restore accessory stock if any accessories were selected
+      if (order.selected_accessories && order.selected_accessories.length > 0) {
+        for (const accessoryName of order.selected_accessories) {
+          const { data: accessoryData, error: accessoryError } = await supabaseAdmin
+            .from('accessories')
+            .select('*')
+            .eq('name', accessoryName)
+            .single();
+
+          if (accessoryError) {
+            console.error('Error fetching accessory:', accessoryError);
+            continue;
+          }
+
+          if (accessoryData) {
+            let stockField = 'stock_default';
+            let currentStock = accessoryData.stock_default || 0;
+            
+            // Handle color-specific accessories (like Straw Cap)
+            if (accessoryName.toLowerCase() === 'straw cap') {
+              stockField = order.selected_color === 'obsidian' ? 'stock_black' : 'stock_grey';
+              currentStock = accessoryData[stockField] || 0;
+            }
+
+            // Update accessory stock
+            const { error: updateError } = await supabaseAdmin
+              .from('accessories')
+              .update({ [stockField]: currentStock + 1 })
+              .eq('name', accessoryName);
+
+            if (updateError) throw updateError;
+
+            // Log stock change
+            await supabaseAdmin
+              .from('stock_logs')
+              .insert({
+                item_id: accessoryData.id,
+                item_type: 'accessory',
+                item_name: accessoryName,
+                color: accessoryName.toLowerCase() === 'straw cap' ? order.selected_color : 'default',
+                change_amount: 1,
+                reason: `Order cancelled - Order ID: ${order.order_id}`,
+                previous_stock: currentStock,
+                new_stock: currentStock + 1
+              });
+
+            console.log(`Accessory stock restored: ${accessoryName}`);
+          }
+        }
+      }
+
+      toast.success('Stock restored successfully for cancelled order');
+      
+    } catch (err: any) {
+      console.error('Error restoring stock:', err);
+      toast.error(`Failed to restore stock: ${err.message}`);
     }
   };
 

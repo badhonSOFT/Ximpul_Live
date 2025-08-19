@@ -1,90 +1,113 @@
 // Admin-only notification service
 
+// Sanitize input to prevent log injection
+const sanitizeForLog = (input) => {
+  if (typeof input !== 'string') return input;
+  return input.replace(/[\r\n\t]/g, ' ').substring(0, 200);
+};
+
+// Batch localStorage operations for better performance
+const updateNotificationStorage = (notifications) => {
+  const unreadCount = notifications.filter(n => !n.read).length;
+  const updates = {
+    adminNotifications: JSON.stringify(notifications),
+    adminNotificationsUnreadCount: unreadCount.toString(),
+    adminNotificationsUpdated: Date.now().toString()
+  };
+  
+  Object.entries(updates).forEach(([key, value]) => {
+    localStorage.setItem(key, value);
+  });
+};
+
 /**
  * Add a notification for admin users
- * This will both update localStorage and dispatch an event for real-time updates
  */
 export const addAdminNotification = (notification) => {
-  console.log('🔔 Adding admin notification:', notification);
-  
   try {
-    // Create a properly formatted notification
+    // Sanitize notification data
     const newNotification = {
       id: notification.orderId || `notification-${Date.now()}`,
-      title: notification.title,
-      message: notification.message,
+      title: sanitizeForLog(notification.title),
+      message: sanitizeForLog(notification.message),
       type: 'order',
       data: { id: notification.orderId },
       read: false,
       createdAt: new Date().toISOString()
     };
     
-    // Update localStorage directly
-    try {
-      // Get existing notifications from localStorage
-      const storedNotifications = localStorage.getItem('adminNotifications') || '[]';
-      const notifications = JSON.parse(storedNotifications);
-      
-      // Add to the beginning of the array
-      notifications.unshift(newNotification);
-      
-      // Save back to localStorage
-      localStorage.setItem('adminNotifications', JSON.stringify(notifications));
-      console.log('✅ Notification saved to localStorage');
-      
-      // Also update the unread count in localStorage
-      const unreadCount = notifications.filter(n => !n.read).length;
-      localStorage.setItem('adminNotificationsUnreadCount', unreadCount.toString());
-    } catch (storageError) {
-      console.error('Error updating localStorage:', storageError);
-    }
+    // Get existing notifications and update storage
+    const storedNotifications = localStorage.getItem('adminNotifications') || '[]';
+    const notifications = JSON.parse(storedNotifications);
+    notifications.unshift(newNotification);
     
-    // Show a toast notification if available
-    try {
-      if (window.showToast) {
-        window.showToast({
-          title: notification.title,
-          message: notification.message,
-          type: 'success'
-        });
-      }
-    } catch (toastError) {
-      console.error('Error showing toast:', toastError);
-    }
+    // Batch localStorage updates
+    updateNotificationStorage(notifications);
     
-    // Dispatch a custom event for real-time updates
-    try {
-      console.log('🔔 Dispatching notification event');
-      const event = new CustomEvent('adminNotificationAdded', { 
-        detail: { notification: newNotification } 
+    // Show toast and dispatch event
+    if (window.showToast) {
+      window.showToast({
+        title: newNotification.title,
+        message: newNotification.message,
+        type: 'success'
       });
-      window.dispatchEvent(event);
-      console.log('✅ Notification event dispatched');
-      
-      // Force refresh the UI by setting a flag in localStorage
-      localStorage.setItem('adminNotificationsUpdated', Date.now().toString());
-    } catch (eventError) {
-      console.error('Error dispatching notification event:', eventError);
     }
+    
+    const event = new CustomEvent('adminNotificationAdded', { 
+      detail: { notification: newNotification } 
+    });
+    window.dispatchEvent(event);
     
     return true;
   } catch (error) {
-    console.error('Error in addAdminNotification:', error);
+    console.error('Error adding notification');
     return false;
   }
 };
 
 /**
  * Get all admin notifications
- * @returns {Array} Array of notifications
  */
 export const getAdminNotifications = () => {
   try {
     const storedNotifications = localStorage.getItem('adminNotifications') || '[]';
     return JSON.parse(storedNotifications);
   } catch (error) {
-    console.error('Error getting admin notifications:', error);
+    console.error('Error getting notifications');
     return [];
+  }
+};
+
+/**
+ * Get unread notification count
+ */
+export const getUnreadCount = () => {
+  try {
+    const notifications = getAdminNotifications();
+    return notifications.filter(n => !n.read).length;
+  } catch (error) {
+    return 0;
+  }
+};
+
+/**
+ * Mark all notifications as read
+ */
+export const markNotificationsAsRead = () => {
+  try {
+    const storedNotifications = localStorage.getItem('adminNotifications') || '[]';
+    const notifications = JSON.parse(storedNotifications);
+    
+    const updatedNotifications = notifications.map(n => ({ ...n, read: true }));
+    updateNotificationStorage(updatedNotifications);
+    
+    const event = new CustomEvent('adminNotificationsRead');
+    window.dispatchEvent(event);
+    
+    return true;
+  } catch (error) {
+    console.error('Error marking notifications as read');
+    return false;
   }
 };
 
@@ -93,17 +116,14 @@ export const getAdminNotifications = () => {
  */
 export const clearAdminNotifications = () => {
   try {
-    localStorage.setItem('adminNotifications', '[]');
-    localStorage.setItem('adminNotificationsUnreadCount', '0');
-    localStorage.setItem('adminNotificationsUpdated', Date.now().toString());
+    updateNotificationStorage([]);
     
-    // Dispatch event to notify listeners
     const event = new CustomEvent('adminNotificationsCleared');
     window.dispatchEvent(event);
     
     return true;
   } catch (error) {
-    console.error('Error clearing admin notifications:', error);
+    console.error('Error clearing notifications');
     return false;
   }
 };

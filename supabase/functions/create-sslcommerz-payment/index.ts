@@ -23,12 +23,21 @@ serve(async (req) => {
     } = await req.json();
 
     // SSLCommerz configuration from environment variables
-    const store_id = Deno.env.get("SSLCOMMERZ_STORE_ID") || 'solut660bb9fa34eb5';
-    const store_passwd = Deno.env.get("SSLCOMMERZ_STORE_PASSWORD") || 'solut660bb9fa34eb5@ssl';
+    const store_id = Deno.env.get("SSLCOMMERZ_STORE_ID");
+    const store_passwd = Deno.env.get("SSLCOMMERZ_STORE_PASSWORD");
     const is_live = Deno.env.get("SSLCOMMERZ_IS_LIVE") === 'true';
     
-    console.log('SSLCommerz Config:', { store_id, is_live, origin: req.headers.get("origin") });
+    if (!store_id || !store_passwd) {
+      throw new Error('SSLCommerz credentials not configured');
+    }
+    
+    console.log('SSLCommerz Config:', { store_id: store_id.substring(0, 4) + '***', is_live, origin: req.headers.get("origin") });
 
+    // Validate and sanitize origin
+    const origin = req.headers.get("origin");
+    const allowedOrigins = ['https://ximpul.com', 'http://localhost:5173', 'http://localhost:3000'];
+    const validOrigin = allowedOrigins.includes(origin) ? origin : 'https://ximpul.com';
+    
     // Prepare SSLCommerz payment data
     const data = {
       store_id: store_id,
@@ -36,9 +45,9 @@ serve(async (req) => {
       total_amount: totalAmount,
       currency: 'BDT',
       tran_id: orderId, // Unique transaction reference
-      success_url: `${req.headers.get("origin")}/payment-success?tran_id=${orderId}`,
-      fail_url: `${req.headers.get("origin")}/payment-failed?tran_id=${orderId}`,
-      cancel_url: `${req.headers.get("origin")}/payment-cancelled?tran_id=${orderId}`,
+      success_url: `${validOrigin}/payment-success?tran_id=${orderId}`,
+      fail_url: `${validOrigin}/payment-failed?tran_id=${orderId}`,
+      cancel_url: `${validOrigin}/payment-cancelled?tran_id=${orderId}`,
       ipn_url: `${Deno.env.get("SUPABASE_URL")}/functions/v1/sslcommerz-ipn`,
       shipping_method: 'Courier',
       product_name: 'Ximpul Flow Bottle',

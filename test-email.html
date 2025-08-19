@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Email to hello@sohub.com.bd</title>
+</head>
+<body>
+    <h1>Test Email System</h1>
+    <button onclick="testEmail()">Send Test Email to hello@sohub.com.bd</button>
+    <div id="result"></div>
+
+    <script>
+        async function testEmail() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = 'Sending test email...';
+            
+            try {
+                const response = await fetch('/test-sohub-email', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    resultDiv.innerHTML = `✅ Test email sent successfully! Message ID: ${result.messageId}`;
+                } else {
+                    resultDiv.innerHTML = `❌ Failed to send test email: ${result.error}`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `❌ Error: ${error.message}`;
+            }
+        }
+    </script>
+</body>
+</html>

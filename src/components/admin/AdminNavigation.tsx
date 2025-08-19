@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
-import { getAdminNotifications, clearAdminNotifications } from '@/utils/admin-notification';
+import { getAdminNotifications, clearAdminNotifications, markNotificationsAsRead, getUnreadCount } from '@/utils/admin-notification';
 import { 
   Package, Users, BarChart3, LogOut, ShoppingBag, 
-  Settings, Bell, Search, ChevronDown, User, Key, UserPlus
+  Settings, Bell, ChevronDown, User, Key, UserPlus, Shield
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -29,37 +29,32 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 
 export const AdminNavigation = () => {
-  const { adminUser, logout, changePassword } = useAdminAuth();
+  const { adminUser, logout, changePassword, hasPermission } = useAdminAuth();
   const location = useLocation();
-  // Use direct localStorage access for notifications
+  const navigate = useNavigate();
   const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   
-  // Load notifications from localStorage
   useEffect(() => {
-    // Initial load
-    setNotifications(getAdminNotifications());
-    
-    // Set up interval to check for new notifications
-    const intervalId = setInterval(() => {
+    const updateNotifications = () => {
       setNotifications(getAdminNotifications());
-    }, 5000);
-    
-    // Listen for notification events
-    const handleNotificationAdded = () => {
-      setNotifications(getAdminNotifications());
+      setUnreadCount(getUnreadCount());
     };
     
-    const handleNotificationsCleared = () => {
-      setNotifications([]);
-    };
+    updateNotifications();
+    
+    const handleNotificationAdded = () => updateNotifications();
+    const handleNotificationsCleared = () => updateNotifications();
+    const handleNotificationsRead = () => updateNotifications();
     
     window.addEventListener('adminNotificationAdded', handleNotificationAdded);
     window.addEventListener('adminNotificationsCleared', handleNotificationsCleared);
+    window.addEventListener('adminNotificationsRead', handleNotificationsRead);
     
     return () => {
-      clearInterval(intervalId);
       window.removeEventListener('adminNotificationAdded', handleNotificationAdded);
       window.removeEventListener('adminNotificationsCleared', handleNotificationsCleared);
+      window.removeEventListener('adminNotificationsRead', handleNotificationsRead);
     };
   }, []);
   const [isProfileDialogOpen, setIsProfileDialogOpen] = useState(false);
@@ -93,6 +88,7 @@ export const AdminNavigation = () => {
     { name: 'Reports', href: '/admin/reports', icon: BarChart3 },
     { name: 'Customers', href: '/admin/customers', icon: Users },
     { name: 'Products', href: '/admin/products', icon: ShoppingBag },
+    ...(hasPermission('admin') ? [{ name: 'Users', href: '/admin/users', icon: Shield }] : []),
   ];
 
   return (
@@ -131,25 +127,21 @@ export const AdminNavigation = () => {
           </div>
           
           <div className="flex items-center space-x-4">
-            <div className="relative hidden md:block">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Search className="h-4 w-4 text-gray-400" />
-              </div>
-              <input
-                type="text"
-                placeholder="Search..."
-                className="block w-full pl-10 pr-3 py-1.5 border border-gray-200 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
-              />
-            </div>
-            
             <div className="relative">
               <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
-                  <button className="p-1.5 rounded-full text-gray-500 hover:bg-gray-100 relative">
+                  <button 
+                    className="p-1.5 rounded-full text-gray-500 hover:bg-gray-100 relative"
+                    onClick={() => {
+                      if (unreadCount > 0) {
+                        setTimeout(() => markNotificationsAsRead(), 100);
+                      }
+                    }}
+                  >
                     <Bell className="w-5 h-5" />
-                    {notifications.length > 0 && (
+                    {unreadCount > 0 && (
                       <span className="absolute top-0 right-0 flex items-center justify-center h-4 w-4 text-xs rounded-full bg-red-500 text-white">
-                        {notifications.length > 9 ? '9+' : notifications.length}
+                        {unreadCount > 9 ? '9+' : unreadCount}
                       </span>
                     )}
                   </button>
@@ -162,7 +154,10 @@ export const AdminNavigation = () => {
                         variant="ghost" 
                         size="sm" 
                         className="h-8 text-xs"
-                        onClick={() => clearAdminNotifications()}
+                        onClick={() => {
+                          clearAdminNotifications();
+                          setUnreadCount(0);
+                        }}
                       >
                         Clear All
                       </Button>
@@ -188,7 +183,7 @@ export const AdminNavigation = () => {
                             variant="link" 
                             size="sm" 
                             className="h-6 p-0 mt-1"
-                            onClick={() => window.location.href = '/admin/orders'}
+                            onClick={() => navigate('/admin/orders')}
                           >
                             View Order
                           </Button>
@@ -230,6 +225,12 @@ export const AdminNavigation = () => {
                   <Key className="mr-2 h-4 w-4" />
                   <span>Change Password</span>
                 </DropdownMenuItem>
+                {hasPermission('admin') && (
+                  <DropdownMenuItem onClick={() => navigate('/admin/users')}>
+                    <Shield className="mr-2 h-4 w-4" />
+                    <span>User Management</span>
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={logout} className="text-red-600 focus:text-red-600">
                   <LogOut className="mr-2 h-4 w-4" />

@@ -321,16 +321,23 @@ export const AdminProducts = () => {
 
   const fetchStockLogs = async () => {
     try {
+      console.log('Fetching stock logs...');
       const { data, error } = await supabaseAdmin
         .from('stock_logs')
         .select('*')
         .order('created_at', { ascending: false })
         .limit(50);
         
-      if (error) throw error;
+      if (error) {
+        console.error('Error fetching stock logs:', error);
+        throw error;
+      }
+      
+      console.log('Stock logs fetched:', data?.length || 0, 'entries');
       setStockLogs(data || []);
     } catch (error) {
       console.error('Error fetching stock logs:', error);
+      toast.error('Failed to fetch stock logs');
     }
   };
 
@@ -363,13 +370,28 @@ export const AdminProducts = () => {
             </div>
             <div className="flex items-center gap-3">
               <Button 
-                onClick={() => setShowStockLogs(!showStockLogs)} 
+                onClick={() => {
+                  setShowStockLogs(!showStockLogs);
+                  if (!showStockLogs) {
+                    fetchStockLogs();
+                  }
+                }} 
                 variant="outline" 
                 className="flex items-center gap-2 h-10 px-4 border-gray-300 hover:bg-gray-50"
               >
                 <History className="h-4 w-4" />
                 {showStockLogs ? 'Hide' : 'Show'} Stock Logs
               </Button>
+              {showStockLogs && (
+                <Button 
+                  onClick={fetchStockLogs} 
+                  variant="outline" 
+                  className="flex items-center gap-2 h-10 px-4 border-gray-300 hover:bg-gray-50"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  Refresh Logs
+                </Button>
+              )}
               <Button 
                 onClick={handleRefresh} 
                 variant="outline" 
@@ -413,15 +435,21 @@ export const AdminProducts = () => {
                       <tr key={log.id} className="border-b border-gray-100 hover:bg-gray-50">
                         <td className="py-3 px-4 font-medium">{log.item_name}</td>
                         <td className="py-3 px-4">
-                          <div className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${
-                            log.color === 'black' ? 'bg-black text-white' :
-                            log.color === 'grey' ? 'bg-gray-500 text-white' :
-                            'bg-blue-500 text-white'
-                          }`}>
+                          <div 
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium text-white"
+                            style={{
+                              backgroundColor: (log.color?.toLowerCase() === 'black' || log.color?.toLowerCase() === 'obsidian') ? '#000000' : 
+                                             (log.color?.toLowerCase() === 'grey' || log.color?.toLowerCase() === 'gray' || log.color?.toLowerCase() === 'graphite') ? '#6b7280' : 
+                                             '#3b82f6',
+                              border: `1px solid ${(log.color?.toLowerCase() === 'black' || log.color?.toLowerCase() === 'obsidian') ? '#374151' : 
+                                                   (log.color?.toLowerCase() === 'grey' || log.color?.toLowerCase() === 'gray' || log.color?.toLowerCase() === 'graphite') ? '#9ca3af' : 
+                                                   '#60a5fa'}`
+                            }}
+                          >
                             <div className={`w-2 h-2 rounded-full ${
                               log.color === 'black' || log.color === 'grey' ? 'bg-white' : 'bg-white'
                             }`}></div>
-                            {log.color.toUpperCase()}
+                            {log.color === 'grey' ? 'GRAPHITE' : log.color === 'black' ? 'OBSIDIAN' : log.color.toUpperCase()}
                           </div>
                         </td>
                         <td className="py-3 px-4">
@@ -507,7 +535,7 @@ export const AdminProducts = () => {
                                 </div>
                                 <div className="flex-1 min-h-0">
                                   <h3 className="font-semibold text-xl text-gray-900 mb-2 line-clamp-2">{product.name}</h3>
-                                  <p className="text-2xl font-bold text-primary mb-1">{product.price.toLocaleString()} BDT</p>
+                                  <p className="text-2xl font-bold text-primary mb-1">৳{product.price.toLocaleString()}</p>
                                   <p className="text-sm text-gray-500 mb-2">Edition: {product.edition}</p>
                                   {product.description && (
                                     <p className="text-sm text-gray-600 line-clamp-2">{product.description}</p>
@@ -619,7 +647,7 @@ export const AdminProducts = () => {
                                 </div>
                                 <div className="flex-1 min-h-0">
                                   <h3 className="font-semibold text-xl text-gray-900 mb-2 line-clamp-2">{accessory.name}</h3>
-                                  <p className="text-2xl font-bold text-primary mb-1">{accessory.price.toLocaleString()} BDT</p>
+                                  <p className="text-2xl font-bold text-primary mb-1">৳{accessory.price.toLocaleString()}</p>
                                   {accessory.note && (
                                     <p className="text-sm text-gray-600 mt-2 line-clamp-2">{accessory.note}</p>
                                   )}
@@ -644,7 +672,7 @@ export const AdminProducts = () => {
                             {accessory.name.toLowerCase() === 'straw cap' ? (
                               <div className="grid grid-cols-2 gap-4">
                                 <div className="text-center">
-                                  <p className="text-xs text-gray-500 mb-2">Black Color</p>
+                                  <p className="text-xs text-gray-500 mb-2">OBSIDIAN</p>
                                   <div className="flex items-center justify-center gap-2 bg-black text-white px-4 py-2 rounded-full cursor-pointer hover:bg-gray-800 transition-colors" onClick={() => openStockDialog(accessory.id, 'accessory', 'black')}>
                                     <div className="w-3 h-3 bg-white rounded-full"></div>
                                     <span className="text-sm font-bold">{accessory.stock_black || 0}</span>
@@ -652,7 +680,7 @@ export const AdminProducts = () => {
                                   </div>
                                 </div>
                                 <div className="text-center">
-                                  <p className="text-xs text-gray-500 mb-2">Grey Color</p>
+                                  <p className="text-xs text-gray-500 mb-2">GRAPHITE</p>
                                   <div className="flex items-center justify-center gap-2 bg-gray-500 text-white px-4 py-2 rounded-full cursor-pointer hover:bg-gray-600 transition-colors" onClick={() => openStockDialog(accessory.id, 'accessory', 'grey')}>
                                     <div className="w-3 h-3 bg-white rounded-full"></div>
                                     <span className="text-sm font-bold">{accessory.stock_grey || 0}</span>
@@ -701,7 +729,7 @@ export const AdminProducts = () => {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="price">Price (BDT)</Label>
+                    <Label htmlFor="price">Price (৳)</Label>
                     <Input
                       id="price"
                       type="number"
@@ -752,7 +780,7 @@ export const AdminProducts = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="newPrice">Price (BDT) *</Label>
+                  <Label htmlFor="newPrice">Price (৳) *</Label>
                   <Input
                     id="newPrice"
                     type="number"
@@ -899,7 +927,7 @@ export const AdminProducts = () => {
                     <div className={`w-2 h-2 rounded-full ${
                       stockDialog.color === 'black' || stockDialog.color === 'grey' ? 'bg-white' : 'bg-white'
                     }`}></div>
-                    {stockDialog.color === 'default' ? 'DEFAULT' : stockDialog.color.toUpperCase()}
+                    {stockDialog.color === 'default' ? 'DEFAULT' : stockDialog.color === 'grey' ? 'GRAPHITE' : stockDialog.color === 'black' ? 'OBSIDIAN' : stockDialog.color.toUpperCase()}
                   </div>
                 </div>
                 <p className="text-2xl font-bold text-primary">Current Stock: {stockDialog.currentStock}</p>

@@ -74,6 +74,11 @@ export const AdminOrders = () => {
   // Filter orders based on tab, privacy, search term, and date range
   const getFilteredOrders = (tabFilter: string) => {
     return orders.filter(order => {
+      // Exclude pending and pending_payment from 'all' tab
+      if (tabFilter === 'all' && (order.order_status === 'pending' || order.order_status === 'pending_payment')) {
+        return false;
+      }
+      
       const matchesStatus = tabFilter === 'all' || order.order_status === tabFilter;
       const matchesPrivacy = privacyFilter === 'all' || 
         (privacyFilter === 'private' && order.privacy_preference) ||
@@ -96,6 +101,14 @@ export const AdminOrders = () => {
   };
 
   const filteredOrders = getFilteredOrders(activeTab);
+  
+  // Show popup if no results found with search filters
+  useEffect(() => {
+    if (searchTerm && filteredOrders.length === 0 && orders.length > 0) {
+      const sanitizedSearchTerm = searchTerm.replace(/[<>"'&]/g, '');
+      toast.error(`No orders found matching "${sanitizedSearchTerm}". Please recheck your search filters.`);
+    }
+  }, [searchTerm, filteredOrders.length, orders.length]);
   
   // Pagination logic
   const totalPages = Math.ceil(filteredOrders.length / itemsPerPage);
@@ -565,7 +578,7 @@ export const AdminOrders = () => {
               <div className="flex justify-between items-center">
                 <div>
                   <p className="text-sm font-medium text-yellow-700">Pending</p>
-                  <p className="text-2xl font-bold text-yellow-800">{getFilteredOrders('all').filter(o => o.order_status === 'pending').length}</p>
+                  <p className="text-2xl font-bold text-yellow-800">{activeTab === 'online' ? orders.filter(o => o.payment_method === 'online' && o.order_status === 'pending').length : activeTab === 'cod' ? orders.filter(o => o.payment_method === 'cod' && o.order_status === 'pending').length : getFilteredOrders('all').filter(o => o.order_status === 'pending').length}</p>
                 </div>
                 <div className="p-2 bg-yellow-200 rounded-lg">
                   <Clock className="h-5 w-5 text-yellow-700" />
@@ -577,7 +590,7 @@ export const AdminOrders = () => {
               <div className="flex justify-between items-center">
                 <div>
                   <p className="text-sm font-medium text-blue-700">Processing</p>
-                  <p className="text-2xl font-bold text-blue-800">{getFilteredOrders('all').filter(o => o.order_status === 'processing').length}</p>
+                  <p className="text-2xl font-bold text-blue-800">{activeTab === 'online' ? orders.filter(o => o.payment_method === 'online' && o.order_status === 'processing').length : activeTab === 'cod' ? orders.filter(o => o.payment_method === 'cod' && o.order_status === 'processing').length : getFilteredOrders('all').filter(o => o.order_status === 'processing').length}</p>
                 </div>
                 <div className="p-2 bg-blue-200 rounded-lg">
                   <Package className="h-5 w-5 text-blue-700" />
@@ -589,7 +602,7 @@ export const AdminOrders = () => {
               <div className="flex justify-between items-center">
                 <div>
                   <p className="text-sm font-medium text-purple-700">Shipped</p>
-                  <p className="text-2xl font-bold text-purple-800">{getFilteredOrders('all').filter(o => o.order_status === 'shipped').length}</p>
+                  <p className="text-2xl font-bold text-purple-800">{activeTab === 'online' ? orders.filter(o => o.payment_method === 'online' && o.order_status === 'shipped').length : activeTab === 'cod' ? orders.filter(o => o.payment_method === 'cod' && o.order_status === 'shipped').length : getFilteredOrders('all').filter(o => o.order_status === 'shipped').length}</p>
                 </div>
                 <div className="p-2 bg-purple-200 rounded-lg">
                   <Truck className="h-5 w-5 text-purple-700" />
@@ -601,7 +614,7 @@ export const AdminOrders = () => {
               <div className="flex justify-between items-center">
                 <div>
                   <p className="text-sm font-medium text-green-700">Delivered</p>
-                  <p className="text-2xl font-bold text-green-800">{getFilteredOrders('all').filter(o => o.order_status === 'delivered').length}</p>
+                  <p className="text-2xl font-bold text-green-800">{activeTab === 'online' ? orders.filter(o => o.payment_method === 'online' && o.order_status === 'delivered').length : activeTab === 'cod' ? orders.filter(o => o.payment_method === 'cod' && o.order_status === 'delivered').length : getFilteredOrders('all').filter(o => o.order_status === 'delivered').length}</p>
                 </div>
                 <div className="p-2 bg-green-200 rounded-lg">
                   <CheckCircle className="h-5 w-5 text-green-700" />
@@ -613,7 +626,7 @@ export const AdminOrders = () => {
               <div className="flex justify-between items-center">
                 <div>
                   <p className="text-sm font-medium text-red-700">Cancelled</p>
-                  <p className="text-2xl font-bold text-red-800">{getFilteredOrders('all').filter(o => o.order_status === 'cancelled').length}</p>
+                  <p className="text-2xl font-bold text-red-800">{activeTab === 'online' ? orders.filter(o => o.payment_method === 'online' && o.order_status === 'cancelled').length : activeTab === 'cod' ? orders.filter(o => o.payment_method === 'cod' && o.order_status === 'cancelled').length : getFilteredOrders('all').filter(o => o.order_status === 'cancelled').length}</p>
                 </div>
                 <div className="p-2 bg-red-200 rounded-lg">
                   <X className="h-5 w-5 text-red-700" />
@@ -653,16 +666,16 @@ export const AdminOrders = () => {
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <TabsList className="grid grid-cols-4 w-full bg-white border border-gray-200 p-1 rounded-lg">
             <TabsTrigger value="all" className="data-[state=active]:bg-gray-900 data-[state=active]:text-white">
-              All Orders ({orderStats.total})
+              All Orders ({orders.filter(o => o.order_status !== 'pending_payment' && o.order_status !== 'pending').length})
             </TabsTrigger>
             <TabsTrigger value="online" className="data-[state=active]:bg-blue-500 data-[state=active]:text-white">
-              Online Payment ({orders.filter(o => o.payment_method === 'online').length})
+              Online Payment ({orders.filter(o => o.payment_method === 'online' && o.order_status !== 'pending_payment' && o.order_status !== 'pending').length})
             </TabsTrigger>
             <TabsTrigger value="cod" className="data-[state=active]:bg-green-500 data-[state=active]:text-white">
-              Cash on Delivery ({orders.filter(o => o.payment_method === 'cod').length})
+              Cash on Delivery ({orders.filter(o => o.payment_method === 'cod' && o.order_status !== 'pending_payment' && o.order_status !== 'pending').length})
             </TabsTrigger>
             <TabsTrigger value="leads" className="data-[state=active]:bg-orange-500 data-[state=active]:text-white">
-              Leads ({orders.filter(o => o.order_status === 'pending_payment').length})
+              Leads ({orders.filter(o => o.order_status === 'pending_payment' || o.order_status === 'pending').length})
             </TabsTrigger>
           </TabsList>
           
@@ -684,7 +697,12 @@ export const AdminOrders = () => {
                 onClick={() => setActiveStatusTab('pending')}
                 className={`text-xs ${activeStatusTab === 'pending' ? 'bg-yellow-600 text-white' : 'bg-yellow-50 hover:bg-yellow-100 border-yellow-200 text-yellow-800'}`}
               >
-                Pending ({orderStats.pending})
+                Pending ({(() => {
+                  if (activeTab === 'online') return orders.filter(o => o.payment_method === 'online' && o.order_status === 'pending').length;
+                  if (activeTab === 'cod') return orders.filter(o => o.payment_method === 'cod' && o.order_status === 'pending').length;
+                  if (activeTab === 'leads') return orders.filter(o => o.order_status === 'pending').length;
+                  return orders.filter(o => o.order_status === 'pending' && o.order_status !== 'pending_payment').length;
+                })()})
               </Button>
               <Button 
                 variant={activeStatusTab === 'processing' ? 'default' : 'outline'} 
@@ -692,7 +710,12 @@ export const AdminOrders = () => {
                 onClick={() => setActiveStatusTab('processing')}
                 className={`text-xs ${activeStatusTab === 'processing' ? 'bg-blue-600 text-white' : 'bg-blue-50 hover:bg-blue-100 border-blue-200 text-blue-800'}`}
               >
-                Processing ({orderStats.processing})
+                Processing ({(() => {
+                  if (activeTab === 'online') return orders.filter(o => o.payment_method === 'online' && o.order_status === 'processing').length;
+                  if (activeTab === 'cod') return orders.filter(o => o.payment_method === 'cod' && o.order_status === 'processing').length;
+                  if (activeTab === 'leads') return orders.filter(o => o.order_status === 'processing' && (o.order_status === 'pending_payment' || o.order_status === 'pending')).length;
+                  return orders.filter(o => o.order_status === 'processing' && o.order_status !== 'pending_payment' && o.order_status !== 'pending').length;
+                })()})
               </Button>
               <Button 
                 variant={activeStatusTab === 'shipped' ? 'default' : 'outline'} 
@@ -700,7 +723,12 @@ export const AdminOrders = () => {
                 onClick={() => setActiveStatusTab('shipped')}
                 className={`text-xs ${activeStatusTab === 'shipped' ? 'bg-purple-600 text-white' : 'bg-purple-50 hover:bg-purple-100 border-purple-200 text-purple-800'}`}
               >
-                Shipped ({orderStats.shipped})
+                Shipped ({(() => {
+                  if (activeTab === 'online') return orders.filter(o => o.payment_method === 'online' && o.order_status === 'shipped').length;
+                  if (activeTab === 'cod') return orders.filter(o => o.payment_method === 'cod' && o.order_status === 'shipped').length;
+                  if (activeTab === 'leads') return orders.filter(o => o.order_status === 'shipped' && (o.order_status === 'pending_payment' || o.order_status === 'pending')).length;
+                  return orders.filter(o => o.order_status === 'shipped' && o.order_status !== 'pending_payment' && o.order_status !== 'pending').length;
+                })()})
               </Button>
               <Button 
                 variant={activeStatusTab === 'delivered' ? 'default' : 'outline'} 
@@ -708,7 +736,12 @@ export const AdminOrders = () => {
                 onClick={() => setActiveStatusTab('delivered')}
                 className={`text-xs ${activeStatusTab === 'delivered' ? 'bg-green-600 text-white' : 'bg-green-50 hover:bg-green-100 border-green-200 text-green-800'}`}
               >
-                Delivered ({orderStats.delivered})
+                Delivered ({(() => {
+                  if (activeTab === 'online') return orders.filter(o => o.payment_method === 'online' && o.order_status === 'delivered').length;
+                  if (activeTab === 'cod') return orders.filter(o => o.payment_method === 'cod' && o.order_status === 'delivered').length;
+                  if (activeTab === 'leads') return orders.filter(o => o.order_status === 'delivered' && (o.order_status === 'pending_payment' || o.order_status === 'pending')).length;
+                  return orders.filter(o => o.order_status === 'delivered' && o.order_status !== 'pending_payment' && o.order_status !== 'pending').length;
+                })()})
               </Button>
               <Button 
                 variant={activeStatusTab === 'cancelled' ? 'default' : 'outline'} 
@@ -716,7 +749,12 @@ export const AdminOrders = () => {
                 onClick={() => setActiveStatusTab('cancelled')}
                 className={`text-xs ${activeStatusTab === 'cancelled' ? 'bg-red-600 text-white' : 'bg-red-50 hover:bg-red-100 border-red-200 text-red-800'}`}
               >
-                Cancelled ({orderStats.cancelled})
+                Cancelled ({(() => {
+                  if (activeTab === 'online') return orders.filter(o => o.payment_method === 'online' && o.order_status === 'cancelled').length;
+                  if (activeTab === 'cod') return orders.filter(o => o.payment_method === 'cod' && o.order_status === 'cancelled').length;
+                  if (activeTab === 'leads') return orders.filter(o => o.order_status === 'cancelled' && (o.order_status === 'pending_payment' || o.order_status === 'pending')).length;
+                  return orders.filter(o => o.order_status === 'cancelled' && o.order_status !== 'pending_payment' && o.order_status !== 'pending').length;
+                })()})
               </Button>
             </div>
           </div>
@@ -728,20 +766,41 @@ export const AdminOrders = () => {
         {[activeTab].map((tab) => {
           let baseOrders;
           if (tab === 'online') {
-            baseOrders = orders.filter(order => order.payment_method === 'online');
+            baseOrders = orders.filter(order => order.payment_method === 'online' && order.order_status !== 'pending_payment' && order.order_status !== 'pending');
           } else if (tab === 'cod') {
-            baseOrders = orders.filter(order => order.payment_method === 'cod');
+            baseOrders = orders.filter(order => order.payment_method === 'cod' && order.order_status !== 'pending_payment' && order.order_status !== 'pending');
           } else if (tab === 'leads') {
-            baseOrders = orders.filter(order => order.order_status === 'pending_payment');
+            baseOrders = orders.filter(order => order.order_status === 'pending_payment' || order.order_status === 'pending');
           } else {
-            baseOrders = orders;
+            baseOrders = orders.filter(order => order.order_status !== 'pending_payment' && order.order_status !== 'pending');
           }
+          
+          // Apply additional filters (search, privacy, date)
+          const filteredBaseOrders = baseOrders.filter(order => {
+            const matchesPrivacy = privacyFilter === 'all' || 
+              (privacyFilter === 'private' && order.privacy_preference) ||
+              (privacyFilter === 'public' && !order.privacy_preference);
+            const searchLower = searchTerm.toLowerCase();
+            const matchesSearch = !searchTerm || 
+              order.customer_name.toLowerCase().includes(searchLower) ||
+              order.customer_phone.includes(searchTerm) ||
+              String(order.order_id).toLowerCase().includes(searchLower) ||
+              (order.customer_email && order.customer_email.toLowerCase().includes(searchLower));
+            
+            // Date filtering
+            const orderDate = new Date(order.created_at);
+            const fromDate = dateFrom ? new Date(dateFrom) : null;
+            const toDate = dateTo ? new Date(dateTo + 'T23:59:59') : null;
+            const matchesDateRange = (!fromDate || orderDate >= fromDate) && (!toDate || orderDate <= toDate);
+            
+            return matchesPrivacy && matchesSearch && matchesDateRange;
+          });
           
           let tabOrders;
           if (activeStatusTab === 'all_status') {
-            tabOrders = baseOrders;
+            tabOrders = filteredBaseOrders;
           } else {
-            tabOrders = baseOrders.filter(order => order.order_status === activeStatusTab);
+            tabOrders = filteredBaseOrders.filter(order => order.order_status === activeStatusTab);
           }
           
           const tabTotalPages = Math.ceil(tabOrders.length / itemsPerPage);
@@ -903,7 +962,7 @@ export const AdminOrders = () => {
                                   <Eye className="w-4 h-4 mr-2" /> View Details
                                 </Button>
                                 <Button variant="outline" size="sm" onClick={() => setInvoiceOrder(order)}>
-                                  <Receipt className="w-4 h-4 mr-2" /> Invoice
+                                  <FileText className="w-4 h-4 mr-2" /> Invoice
                                 </Button>
                                 <Button variant="destructive" size="sm" onClick={() => handleDeleteOrder(order)}>
                                   <Trash2 className="w-4 h-4" /> Delete
@@ -944,6 +1003,10 @@ export const AdminOrders = () => {
                                       <span className="text-sm">{order.customer_email}</span>
                                     </p>
                                   )}
+                                  <p className="flex items-start gap-2 text-gray-900">
+                                    <MapPin className="h-3.5 w-3.5 text-gray-400 mt-0.5" />
+                                    <span className="text-sm whitespace-pre-wrap">{order.customer_address}</span>
+                                  </p>
                                 </div>
                               </div>
                               
@@ -957,6 +1020,14 @@ export const AdminOrders = () => {
                                   <div className="flex items-center gap-2">
                                     <span className="font-medium text-gray-900">Color:</span>
                                     <ColorBadge color={order.selected_color} />
+                                  </div>
+                                  <div>
+                                    <span className="font-medium text-gray-900">Accessories:</span>
+                                    <p className="text-gray-700 text-sm">{order.selected_accessories && order.selected_accessories.length > 0 ? order.selected_accessories.join(', ') : 'None'}</p>
+                                  </div>
+                                  <div>
+                                    <span className="font-medium text-gray-900">Engraving:</span>
+                                    <p className="text-gray-700 text-sm">{order.engraving_text || 'No engraving requested'}</p>
                                   </div>
                                 </div>
                               </div>
@@ -1404,7 +1475,7 @@ export const AdminOrders = () => {
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Receipt className="h-5 w-5" />
+              <FileText className="h-5 w-5" />
               Invoice - {invoiceOrder?.order_id}
             </DialogTitle>
             <DialogDescription>Professional invoice for order</DialogDescription>

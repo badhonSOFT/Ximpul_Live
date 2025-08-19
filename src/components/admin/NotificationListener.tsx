@@ -1,54 +1,58 @@
 import { useEffect } from 'react';
 import { toast } from 'sonner';
+import { useNavigate } from 'react-router-dom';
+
+const ADMIN_ORDERS_URL = '/admin/orders';
 
 /**
  * A component that listens for admin notifications and displays them
- * This component should be mounted in the admin layout
  */
 export const NotificationListener = () => {
+  const navigate = useNavigate();
+  
   useEffect(() => {
-    // Function to handle admin notifications
     const handleAdminNotification = (event: CustomEvent) => {
-      console.log('NotificationListener: Received admin notification event', event.detail);
-      
-      if (event.detail && event.detail.notification) {
-        // Show a toast notification
-        toast.success(event.detail.notification.title, {
-          description: event.detail.notification.message,
-          action: {
-            label: 'View',
-            onClick: () => window.location.href = '/admin/orders'
-          }
-        });
+      try {
+        if (event.detail?.notification) {
+          const { title, message } = event.detail.notification;
+          toast.success(title, {
+            description: message,
+            action: {
+              label: 'View',
+              onClick: () => navigate(ADMIN_ORDERS_URL)
+            }
+          });
+        }
+      } catch (error) {
+        console.error('Error handling notification');
       }
     };
     
-    // Make toast function available globally
     window.showToast = (options) => {
-      toast.success(options.title, {
-        description: options.message,
-        action: {
-          label: 'View',
-          onClick: () => window.location.href = '/admin/orders'
-        }
-      });
+      try {
+        toast.success(options.title, {
+          description: options.message,
+          action: {
+            label: 'View',
+            onClick: () => navigate(ADMIN_ORDERS_URL)
+          }
+        });
+      } catch (error) {
+        console.error('Error showing toast');
+      }
     };
     
-    // Add event listener for admin notifications
     window.addEventListener('adminNotificationAdded', handleAdminNotification as EventListener);
     
-    // Clean up
     return () => {
       window.removeEventListener('adminNotificationAdded', handleAdminNotification as EventListener);
       delete window.showToast;
     };
-  }, []);
+  }, [navigate]);
   
-  // This component doesn't render anything
   return null;
 };
 
-// Add showToast to the Window interface
 declare global {
   interface Window {
     showToast?: (options: { title: string; message: string; type?: string }) => void;

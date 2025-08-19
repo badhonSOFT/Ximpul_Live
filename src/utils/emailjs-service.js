@@ -19,7 +19,7 @@ export const sendEmail = async (options) => {
     try {
       // Try to send the email via our local server
       // Use the current hostname but with port 3001 for the email server
-      const emailServerUrl = `https://${window.location.hostname}/email/send-email`;
+      const emailServerUrl = `http://localhost:3001/send-email`;
 
       console.log('Using email server URL:', emailServerUrl);
       const response = await fetch(emailServerUrl, {
@@ -73,7 +73,7 @@ export const sendOrderEmails = async (order) => {
     try {
       // Try to send the order emails via our local server
       // Use the current hostname but with port 3001 for the email server
-     const emailServerUrl = `https://${window.location.hostname}/email/send-order-emails`;
+     const emailServerUrl = `http://localhost:3001/send-order-emails`;
 
       console.log('Using email server URL:', emailServerUrl);
       const response = await fetch(emailServerUrl, {
@@ -175,7 +175,19 @@ Please check the admin dashboard for more details.
         }
       ];
       
-      adminEmails.forEach(email => promises.push(sendEmail(email)));
+      // Send admin emails with individual error handling
+      console.log('📧 Sending admin emails to both addresses...');
+      for (const email of adminEmails) {
+        try {
+          console.log(`📧 Sending admin email to: ${email.to}`);
+          const result = await sendEmail(email);
+          console.log(`📧 Email to ${email.to} result:`, result);
+          promises.push(Promise.resolve(result));
+        } catch (error) {
+          console.error(`❌ Failed to send email to ${email.to}:`, error);
+          promises.push(Promise.resolve({ success: false, error, email: email.to }));
+        }
+      }
       
       // Wait for all emails to be sent
       const results = await Promise.all(promises);

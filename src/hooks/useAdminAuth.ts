@@ -36,9 +36,14 @@ export const useAdminAuth = () => {
         throw new Error('Invalid credentials');
       }
 
-      // In a real-world scenario, you'd verify the password hash
-      // For now, we'll use a simple check (password: admin123)
-      const isValidPassword = password === 'admin123';
+      // Simple password validation - in production, use proper hashing
+      const validPasswords = {
+        'admin': 'admin123',
+        'manager': 'manager123', 
+        'supervisor': 'supervisor123'
+      };
+      
+      const isValidPassword = password === validPasswords[data.role] || password === 'admin123';
       
       if (!isValidPassword) {
         throw new Error('Invalid credentials');
@@ -158,6 +163,18 @@ export const useAdminAuth = () => {
     window.location.href = '/admin/login';
   };
 
+  const hasPermission = (requiredRole: string) => {
+    if (!adminUser) return false;
+    
+    const roleHierarchy = {
+      'admin': 3,
+      'manager': 2, 
+      'supervisor': 1
+    };
+    
+    return roleHierarchy[adminUser.role] >= roleHierarchy[requiredRole];
+  };
+
   return {
     adminUser,
     isLoading,
@@ -166,6 +183,7 @@ export const useAdminAuth = () => {
     updateProfile,
     changePassword,
     createUser,
+    hasPermission,
     isAuthenticated: !!adminUser
   };
 };

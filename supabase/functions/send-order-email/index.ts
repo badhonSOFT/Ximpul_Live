@@ -1,24 +1,28 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import { SMTPClient } from "https://deno.land/x/denomailer/mod.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-// Create SMTP client
-const createSmtpClient = () => {
-  return new SMTPClient({
-    connection: {
-      hostname: "smtp.gmail.com",
-      port: 587,
-      tls: false,
-      auth: {
-        username: "ximpulshop@gmail.com",
-        password: "grnj yivy gcmd dknp",
+// Use fetch to call your working email server
+const sendEmailViaServer = async (orderData: any) => {
+  try {
+    const response = await fetch('http://localhost:3001/send-order-emails', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
       },
-    },
-  });
+      body: JSON.stringify(orderData)
+    });
+    
+    const result = await response.json();
+    console.log('Email server response:', result);
+    return result;
+  } catch (error) {
+    console.error('Error calling email server:', error);
+    throw error;
+  }
 };
 
 interface OrderEmailRequest {
@@ -116,46 +120,22 @@ const handler = async (req: Request): Promise<Response> => {
       </ul>
     `;
 
-    console.log('Sending emails...');
+    console.log('Sending emails via email server...');
     
     try {
-      // Initialize SMTP client
-      const client = createSmtpClient();
+      // Call your working email server
+      const emailResult = await sendEmailViaServer({
+        order_id: orderData.orderId,
+        customer_name: orderData.customerName,
+        customer_email: orderData.customerEmail,
+        customer_phone: orderData.customerPhone,
+        selected_edition: orderData.selectedEdition,
+        selected_color: orderData.selectedColor,
+        total_amount: orderData.totalAmount,
+        payment_method: orderData.paymentMethod
+      });
       
-      // Send emails
-      const emailPromises = [];
-      
-      // Send customer email if they provided an email
-      if (orderData.customerEmail) {
-        emailPromises.push(
-          client.send({
-            from: 'Ximpul Shop <ximpulshop@gmail.com>',
-            to: orderData.customerEmail,
-            subject: 'Thank You for Your Ximpul Flow Order',
-            content: 'text/html',
-            html: customerEmailContent,
-          })
-        );
-      }
-      
-      // Send admin email
-      emailPromises.push(
-        client.send({
-          from: 'Ximpul Shop <ximpulshop@gmail.com>',
-          to: 'ximpulshop@gmail.com',
-          subject: `New Order: ${orderData.orderId}`,
-          content: 'text/html',
-          html: adminEmailContent,
-        })
-      );
-      
-      // Wait for all emails to be sent
-      await Promise.all(emailPromises);
-      
-      // Close the connection
-      await client.close();
-      
-      console.log('Emails sent successfully for order:', orderData.orderId);
+      console.log('Emails sent successfully for order:', orderData.orderId, emailResult);
     } catch (emailError) {
       console.error('Error sending emails:', emailError);
       // Continue execution even if email sending fails
